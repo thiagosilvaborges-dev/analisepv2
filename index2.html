@@ -1,0 +1,4078 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análise de PV</title>
+    <!-- Incluindo bibliotecas para exportação PDF -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root {
+            --primary-red: #B91C1C;
+            --secondary-text: #1a1a1a;
+            --success-green: #00885f;
+            --warning-orange: #f0ad4e;
+            --light-bg: #f4f7f9;
+            --section-bg-light: #f0f3f6;
+            --border-color: #c2d1e0;
+            --input-bg: #ffffff;
+            --header-blue: #0A3662; /* Azul escuro para cabeçalhos de tabela */
+            --default-bg: white; /* Cor de fundo padrão para containers discretos */
+        }
+        
+        body {
+            font-family: 'Inter', Arial, sans-serif;
+            /* Compactado */
+            margin: 10px; 
+            background-color: var(--light-bg);
+            color: var(--secondary-text);
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background: white;
+            /* Compactado */
+            padding: 15px;
+            border-radius: 6px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.1);
+        }
+        
+        /* NOVO ESTILO PARA O LOGO */
+        .logo-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            padding: 10px; /* Espaçamento interno para o logo */
+            z-index: 20; /* Aumentado para garantir que fique acima da data */
+        }
+        .logo-container img {
+            height: 45px; /* Altura fixa para o logo */
+            width: auto;
+        }
+
+        .header-container {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            /* Compactado */
+            margin-bottom: 15px; 
+            position: relative;
+            padding-top: 55px; /* Adiciona espaço no topo para o logo */
+        }
+        .header-container h1 {
+            text-align: center;
+            flex-grow: 1;
+            margin: 0;
+            color: var(--primary-red);
+            font-size: 1.8em;
+            /* Ajustado o padding para acomodar o botão */
+            padding-left: 0; 
+            padding-right: 100px; 
+        }
+        /* NOVO ESTILO PARA O BOTÃO VOLTAR */
+        #returnHomeBtn {
+            background-color: #6b7280; /* Cinza escuro */
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85em;
+            font-weight: bold;
+            transition: background-color 0.3s;
+            position: absolute;
+            right: 0; /* Posiciona no canto superior direito */
+            top: 0;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+        #returnHomeBtn:hover {
+            background-color: #4b5563; /* Cinza mais escuro no hover */
+        }
+
+        .header-container #dataHoje {
+            font-size: 0.8em; /* Compactado */
+            font-weight: 600;
+            color: var(--secondary-text);
+            background-color: var(--section-bg-light);
+            padding: 5px 8px; /* Compactado */
+            border-radius: 4px; /* Compactado */
+            border: 1px solid var(--border-color);
+            white-space: nowrap;
+            position: absolute;
+            /* POSICIONAMENTO PARA FICAR ACIMA DA SEÇÃO 1, ABAIXO DO LOGO */
+            left: 10px; 
+            top: 60px; /* Abaixo do logo */
+            z-index: 15;
+        }
+        .section-header {
+            color: var(--primary-red);
+            border-bottom: 2px solid var(--primary-red); /* Compactado */
+            padding-bottom: 5px; /* Compactado */
+            margin-top: 25px; /* Compactado */
+            margin-bottom: 15px; /* Compactado */
+            font-size: 1.3em; /* Compactado */
+            font-weight: 700;
+        }
+        
+        /* NOVO: Estilo para o container de Campos de Cliente */
+        #dados-cliente-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+            gap: 10px; 
+            padding: 10px; 
+            background-color: #e6f0f7; /* Azul claro sutil */
+            border: 1px solid #c2d1e0;
+            border-radius: 6px;
+            margin-bottom: 15px; /* Separa do container de unidades */
+        }
+        
+        #dados-unidade {
+            /* Adicionado mais uma coluna para acomodar "Meses Até Entrega" */
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); 
+            gap: 10px; /* Compactado */
+            padding: 10px; /* Compactado */
+            background-color: var(--section-bg-light); 
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+        .campo {
+            display: flex;
+            flex-direction: column;
+        }
+        .campo label {
+            font-size: 0.8em; /* Compactado */
+            margin-bottom: 3px; /* Compactado */
+            font-weight: 600;
+        }
+        .campo input, .campo p, .campo select {
+            padding: 5px; /* Compactado */
+            border: 1px solid var(--border-color);
+            border-radius: 4px; /* Compactado */
+            background-color: var(--input-bg); 
+            font-size: 0.9em; /* Compactado */
+            box-sizing: border-box;
+            width: 100%;
+            height: 30px; /* Compactado */
+            margin: 0;
+        }
+        .campo p {
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+        }
+        
+        /* --- ESTILOS DE TABELA DE SÉRIES (NOVO) --- */
+        .series-table {
+            width: 100%;
+            border-collapse: separate; /* Permite bordas arredondadas e espaçamento */
+            border-spacing: 0;
+            font-size: 0.85em;
+            background-color: white; /* Fundo branco para as linhas */
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            overflow: hidden; /* Garante que a borda arredondada funcione */
+        }
+        .series-table thead th {
+            background-color: var(--header-blue);
+            color: white;
+            padding: 8px 10px;
+            text-align: left;
+            font-weight: 600;
+            border-right: 1px solid #1c5292; /* Linha de separação mais escura */
+            white-space: nowrap; /* Não quebra o texto do cabeçalho */
+        }
+        .series-table thead th:last-child {
+             border-right: none;
+        }
+        
+        .series-table tbody tr {
+            border-bottom: 1px solid #eee;
+        }
+        .series-table tbody tr:last-child {
+            border-bottom: none;
+        }
+        
+        .series-table td {
+            padding: 5px 10px;
+            border-right: 1px solid #f0f0f0; /* Separador de coluna leve */
+            position: relative;
+            vertical-align: middle;
+        }
+        .series-table td:last-child {
+            border-right: none;
+        }
+        
+        /* --- AJUSTES DE LARGURA DA TABELA DE PROPOSTA (SEÇÃO 3) --- */
+        
+        /* Coluna de Data Fim */
+        #dados-proposta-container thead tr th:nth-child(6), 
+        #dados-proposta-container tbody tr td:nth-child(6) { 
+            width: 140px; 
+            min-width: 140px;
+        }
+        
+        /* Coluna de Valor da Parcela (R$) */
+        #dados-proposta-container thead tr th:nth-child(7), 
+        #dados-proposta-container tbody tr td:nth-child(7) {
+            width: 90px; 
+            min-width: 90px;
+        }
+
+        /* Coluna de % Nominal (Índice 3 para Horizontal) */
+        /* APENAS PARA HORIZONTAL */
+        .series-table.horizontal-proposta thead tr th:nth-child(3), 
+        .series-table.horizontal-proposta tbody tr td:nth-child(3) {
+            width: 110px; 
+            min-width: 110px;
+        }
+        
+        /* Largura padrão da tabela padrão (seção 2) */
+        #dados-tabela-container thead tr th:nth-child(5), /* Data Fim Tabela Padrão */
+        #dados-tabela-container tbody tr td:nth-child(5) { 
+            width: 90px;
+            min-width: 90px;
+        }
+        
+        /* Valor Parcela Tabela Padrão */
+        #dados-tabela-container thead tr th:nth-child(6), 
+        #dados-tabela-container tbody tr td:nth-child(6) {
+            width: 120px;
+            min-width: 120px;
+        }
+
+
+        /* Campos de Input dentro da tabela */
+        .series-table input[type="text"], 
+        .series-table input[type="number"], 
+        .series-table input[type="date"],
+        .series-table select {
+            padding: 4px;
+            border: 1px solid #ddd;
+            border-radius: 3px;
+            /* Font size padrao para inputs normais */
+            font-size: 1em; 
+            width: 100%;
+            box-sizing: border-box;
+            height: 28px;
+            margin: 0;
+            line-height: normal; /* Garante que input[type="date"] fique centralizado */
+        }
+
+        /* Estilo para a Data de Início na Proposta (Input Date) */
+        .series-table input[type="date"] {
+            font-size: 1em; /* Ajustado para caber o calendário */
+            font-weight: bold;
+        }
+
+        /* Estilo para input de Percentual na Tabela */
+        .series-table input.percentual-input {
+            text-align: right;
+            font-weight: bold;
+            color: var(--primary-red);
+            background-color: #fff0f0; /* Fundo levemente vermelho para destaque de edição */
+        }
+        
+        /* Coluna de Percentual (Verde/Direita) */
+        .series-table .percentual {
+            color: var(--success-green);
+            font-weight: bold;
+            text-align: right;
+            white-space: nowrap;
+            width: 70px;
+        }
+        
+        /* Coluna do Botão de Remoção */
+        .series-table .remove-col {
+            width: 25px; /* Aumentado um pouco para clareza */
+            min-width: 25px;
+            text-align: center;
+            padding-right: 5px;
+            /* NOVO: Garante que a coluna de remoção na proposta seja renderizada */
+            display: table-cell; 
+        }
+        .remove-serie-btn {
+            position: static;
+            width: 20px;
+            height: 20px;
+            font-size: 0.7em;
+            line-height: 20px;
+            color: var(--primary-red);
+            background: #ffeaea;
+            border: 1px solid var(--primary-red);
+            border-radius: 50%;
+            cursor: pointer;
+            padding: 0;
+            display: inline-flex; /* Para centralizar o "X" */
+            justify-content: center;
+            align-items: center;
+        }
+        
+        /* Validação */
+        .data-invalida {
+            background-color: #fee !important;
+            border-color: var(--primary-red) !important;
+            color: var(--primary-red) !important;
+            font-weight: bold;
+        }
+        .alerta-fluxo {
+            color: var(--primary-red);
+            font-size: 0.7em;
+            font-weight: bold;
+            padding: 3px;
+            margin-bottom: 3px;
+            border: 1px dashed var(--primary-red);
+            border-radius: 4px;
+            background-color: #ffeaea;
+            display: none;
+            position: absolute;
+            top: -5px; /* Ajustado para ficar dentro da TD se a TD for mais larga */
+            left: 5px;
+            right: 5px;
+            z-index: 10;
+            width: calc(100% - 10px);
+            box-sizing: border-box;
+            white-space: normal; /* Permite a quebra de linha do texto do alerta */
+        }
+        
+        /* Campo Readonly (Tabela Padrão ou PRICE para Horizontal) */
+        .series-table td p {
+             margin: 0;
+             font-weight: normal;
+             color: var(--secondary-text);
+             height: 28px;
+             line-height: 28px;
+        }
+        /* Ajustado para refletir o novo índice para Valor Total */
+        .series-table td:nth-child(5) p, /* Data Fim */
+        .series-table td:nth-child(7) p /* Valor Total (apenas Vertical) */ {
+            font-weight: bold;
+        }
+        
+        /* Estilo para input readonly (PRICE) */
+        .series-table input[readonly] {
+             background-color: #f0f3f6 !important;
+             color: #666;
+             cursor: default;
+        }
+
+        /* Container VGV Desejado (Novo) */
+        #vgv-controls {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); 
+            gap: 10px;
+            padding: 10px;
+            background-color: #fff9e6; /* Amarelo claro para destaque da simulação VGV */
+            border: 1px solid var(--warning-orange);
+            border-radius: 6px;
+            margin-bottom: 15px;
+        }
+        #vgv-controls .campo input, #vgv-controls .campo p {
+            font-weight: bold;
+            height: 35px;
+            font-size: 1em;
+        }
+        #vgv-desejado-display {
+            color: var(--header-blue);
+        }
+        
+
+        /* Campos da Proposta */
+        #proposta-summary {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); /* Compactado */
+            gap: 10px; /* Compactado */
+            padding: 10px; /* Compactado */
+            background-color: #e9f5ff;
+            border: 1px solid #b3d7f5;
+            border-radius: 6px;
+            margin-bottom: 15px; /* Compactado */
+        }
+        #proposta-summary .campo { margin-bottom: 0; }
+        #proposta-summary p {
+            background-color: white;
+            color: var(--success-green);
+            font-size: 1em; /* Compactado */
+        }
+        /* NOVO: Oculta o campo VALOR DA PROPOSTA se Horizontal */
+        #valor-proposta-campo.hide-horizontal {
+             display: none;
+        }
+        
+        .button-container {
+            display: flex;
+            gap: 10px; /* Compactado */
+            margin-top: 15px; /* Compactado */
+            margin-bottom: 15px; /* Compactado */
+            flex-wrap: wrap; /* Adicionado para responsividade */
+        }
+
+        /* Outros estilos de validadores (mantidos) */
+        #validadores-section {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); /* Compactado */
+            gap: 10px; /* Compactado */
+        }
+        .validator-box {
+            background-color: var(--section-bg-light);
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            padding: 10px; /* Compactado */
+        }
+        .validator-box h4 {
+            margin-top: 0;
+            font-size: 1em; /* Compactado */
+            color: var(--primary-red);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 5px; /* Compactado */
+        }
+        .comparison-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.8em; /* Compactado */
+        }
+        .comparison-table th, .comparison-table td {
+            padding: 2px 4px; /* Compactado */
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .comparison-table th { font-weight: 600; }
+        .comparison-table .diff-pos { color: var(--success-green); }
+        .comparison-table .diff-neg { color: var(--primary-red); }
+        .comparison-table small { font-size: 0.7em; opacity: 0.8; } /* Compactado */
+
+        /* Estilização para as novas colunas de Captação */
+        .cap-col-valor { width: 40%; }
+        .cap-col-perc { width: 10%; text-align: right; }
+        
+        #fluxo-preview-container .table-scroll-container {
+            max-height: 120px; /* Compactado */
+            overflow-y: auto;
+        }
+
+        /* Estilos para o novo input de Taxa VPL (COMPACTADO E DISCRETO) */
+        #taxa-vpl-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            /* Removendo padding e background de destaque */
+            padding: 0; 
+            margin-bottom: 10px; 
+            background-color: var(--default-bg); 
+            border: none;
+            border-radius: 0;
+            font-size: 0.9em; /* Para manter discreto */
+        }
+        #taxa-vpl-container label {
+             font-weight: 600;
+             color: var(--secondary-text); /* Cor de texto padrão */
+             font-size: 1em;
+        }
+        #taxa-vpl-input {
+            width: 80px;
+            text-align: right;
+            font-weight: bold;
+            height: 25px; /* Compactando */
+            padding: 2px 5px; /* Compactando */
+            border: 1px solid var(--border-color);
+        }
+
+        /* Novo estilo para o Comparativo Preço m² com 3 colunas */
+        #m2-comparison-table th, 
+        #m2-comparison-table td {
+             text-align: right;
+        }
+        #m2-comparison-table th:first-child,
+        #m2-comparison-table td:first-child {
+             text-align: left;
+        }
+        
+        /* NOVO: Estilos para a tabela de Recebimento Anual (Compacto) */
+        #recebimento-anual-table th:not(:first-child),
+        #recebimento-anual-table td:not(:first-child) {
+            text-align: right;
+        }
+        #recebimento-anual-table th:last-child,
+        #recebimento-anual-table td:last-child {
+            width: 60px; /* Largura fixa para a coluna % */
+        }
+        
+        /* Estilos da Home Page */
+        #home-view {
+            text-align: center;
+            padding: 50px 20px;
+            position: relative; /* Necessário para posicionar o logo */
+        }
+        #home-view h1 {
+            color: var(--header-blue);
+            margin-bottom: 40px;
+            margin-top: 50px; /* Espaço para o logo */
+        }
+        
+        /* NOVO: Estilo para as novas subseções da Home */
+        .section-home-header {
+            color: var(--primary-red);
+            border-bottom: 2px solid var(--primary-red);
+            padding-bottom: 5px;
+            margin-top: 30px;
+            margin-bottom: 20px;
+            font-size: 1.5em;
+            text-align: left;
+        }
+        .empreendimentos-list-inner {
+            display: flex;
+            justify-content: flex-start; /* Alinhamento à esquerda */
+            flex-wrap: wrap;
+            gap: 30px;
+        }
+        
+        /* Antigo container agora é oculto/usado como fallback */
+        #empreendimentos-list {
+            display: none; 
+        }
+        
+        .empreendimento-card {
+            background: var(--section-bg-light);
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+            cursor: pointer;
+            width: 300px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .empreendimento-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.2);
+        }
+        .empreendimento-card img {
+            width: 100%;
+            height: 180px;
+            object-fit: cover;
+            display: block;
+        }
+        .empreendimento-card h3 {
+            margin: 10px 0;
+            padding: 5px 10px;
+            color: var(--primary-red);
+            font-size: 1.1em;
+        }
+        .loading-home {
+            font-size: 1.2em;
+            color: var(--secondary-text);
+        }
+
+        /* Botões */
+        #add-serie-btn, #exportarFluxosBtn, #resetPropostaBtn, #exportarPDFBtn, #valorAVistaBtn, 
+        #exportarPropostaBtn, #importarPropostaTriggerBtn, #aplicarDescontoBtn {
+            color: white;
+            border: none;
+            padding: 8px 12px; /* Compactado */
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.85em; /* Compactado */
+            font-weight: bold;
+            transition: background-color 0.3s;
+            flex-shrink: 0; /* Impede que os botões encolham */
+        }
+        #add-serie-btn:hover { background-color: #006b4b; }
+        #add-serie-btn { background-color: var(--success-green); }
+
+        #resetPropostaBtn { background-color: var(--warning-orange); }
+        #resetPropostaBtn:hover { background-color: #ec971f; }
+        
+        #exportarFluxosBtn { background-color: #3b82f6; } 
+        #exportarFluxosBtn:hover { background-color: #2563eb; }
+        #exportarPDFBtn { background-color: var(--primary-red); } 
+        #exportarPDFBtn:hover { background-color: #991616; }
+
+        #valorAVistaBtn { background-color: #1d4ed8; }
+        #valorAVistaBtn:hover { background-color: #1e40af; }
+
+        /* NOVO: Estilos para Salvar/Carregar Proposta e Aplicar Desconto */
+        #exportarPropostaBtn { background-color: #0a3662; } /* Azul do Header */
+        #exportarPropostaBtn:hover { background-color: #072545; }
+
+        #aplicarDescontoBtn { background-color: #8b5cf6; /* Roxo */ }
+        #aplicarDescontoBtn:hover { background-color: #7c3aed; }
+
+        #importarPropostaTriggerBtn { 
+            background-color: #6b7280; /* Cinza */
+            margin-left: auto; /* Empurra para o final */
+        }
+        #importarPropostaTriggerBtn:hover { background-color: #4b5563; }
+
+        /* Estilo para a modal de alerta customizada */
+        .custom-alert {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: white;
+            border: 2px solid var(--primary-red);
+            border-radius: 8px;
+            padding: 20px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            z-index: 1000;
+            text-align: center;
+            width: 90%;
+            max-width: 400px;
+        }
+        .custom-alert p {
+            margin-bottom: 15px;
+            font-weight: 600;
+            color: var(--secondary-text);
+        }
+        .custom-alert button {
+            background-color: var(--primary-red);
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .custom-alert button:hover {
+            background-color: #991616;
+        }
+
+        /* --- Estilo Modal de Desconto (Meta VPL) --- */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.5);
+            display: none;
+            justify-content: center;
+            align-items: center;
+            z-index: 2000;
+        }
+        .modal-content {
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            width: 90%;
+            max-width: 400px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            text-align: left;
+        }
+        .modal-content h3 {
+            margin-top: 0;
+            color: var(--header-blue);
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+        .modal-content label {
+            display: block;
+            margin-top: 15px;
+            font-weight: 600;
+            font-size: 0.9em;
+        }
+        .modal-content input, .modal-content select {
+            width: 100%;
+            padding: 8px;
+            margin-top: 5px;
+            border: 1px solid var(--border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        .modal-buttons {
+            margin-top: 20px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        .modal-buttons button {
+            padding: 8px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+        #btn-confirmar-desconto {
+            background-color: #8b5cf6;
+            color: white;
+        }
+        #btn-confirmar-desconto:hover { background-color: #7c3aed; }
+        #btn-cancelar-desconto {
+            background-color: #e5e7eb;
+            color: #374151;
+        }
+        #btn-cancelar-desconto:hover { background-color: #d1d5db; }
+        
+        /* Estilos para a caixa de dicas/avisos */
+        .info-box {
+            background-color: #fff9e6; /* Amarelo muito claro */
+            border: 1px solid var(--warning-orange);
+            color: #8a6d3b;
+            padding: 10px 15px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            font-size: 0.9em;
+        }
+        .info-box ul {
+            list-style-type: disc;
+            margin: 5px 0 0 20px;
+            padding: 0;
+        }
+        .info-box ul li {
+            margin-bottom: 5px;
+        }
+        
+        /* NOVO ESTILO PARA O CONTAINER DE SELEÇÃO DE CONDIÇÃO */
+        #condicao-padrao-selector-container {
+            display: flex; /* Garante que o campo fique bem formatado */
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        #condicao-padrao-selector-container .campo {
+            flex-grow: 1;
+        }
+    </style>
+</head>
+<body>
+
+<!-- HOME VIEW: SELEÇÃO DE EMPREENDIMENTO -->
+<div class="container" id="home-view">
+    <!-- NOVO: Container para o Logo na Home Page -->
+    <div class="logo-container">
+        <!-- Placeholder for the logo while loading. It will be replaced by the fetched URL -->
+        <img id="home-logo" src="https://placehold.co/150x45/E0E0E0/333333?text=Logo+Carregando" alt="Logo da Empresa">
+    </div>
+    <h1>Selecione o Empreendimento</h1>
+    
+    <!-- NOVAS SUBSEÇÕES DE EMPREENDIMENTOS -->
+    <div id="empreendimentos-list-wrapper">
+        <div id="verticais-section">
+            <h2 class="section-home-header">Verticais</h2>
+            <div id="empreendimentos-verticais" class="empreendimentos-list-inner">
+                <p class="loading-home" id="loading-verticais">Carregando empreendimentos...</p>
+            </div>
+        </div>
+        
+        <div id="horizontais-section" style="margin-top: 30px;">
+            <h2 class="section-home-header">Horizontais</h2>
+            <div id="empreendimentos-horizontais" class="empreendimentos-list-inner">
+                <p class="loading-home" id="loading-horizontais">Carregando empreendimentos...</p>
+            </div>
+        </div>
+        
+        <!-- O container antigo é mantido apenas como fallback/estilo, mas será manipulado separadamente agora -->
+        <div id="empreendimentos-list" style="display: none;"></div>
+    </div>
+</div>
+
+<!-- APP VIEW: CONTEÚDO DA ANÁLISE DE PV (Inicialmente oculto) -->
+<div class="container" id="app-view" style="display: none;">
+    
+    <!-- Wrapper para a Página 1 do PDF -->
+    <div id="pdf-page-1">
+        <div class="header-container">
+            <!-- NOVO: Container para o Logo na Main Page (Corrigido o posicionamento) -->
+            <div class="logo-container">
+                <img id="app-logo" src="https://placehold.co/150x45/E0E0E0/333333?text=Logo+Carregando" alt="Logo da Empresa">
+            </div>
+            <p id="dataHoje"></p>
+            <h1>Proposta de Venda</h1>
+            <!-- NOVO BOTÃO DE VOLTAR -->
+            <button id="returnHomeBtn" title="Voltar para a seleção de empreendimentos">
+                Mudar Empreendimento
+            </button>
+        </div>
+
+        <!-- 1. DADOS UNIDADES -->
+        <h3 class="section-header">1. DADOS UNIDADES</h3>
+        
+        <!-- NOVO CONTAINER: CAMPOS DE INFORMAÇÕES DO CLIENTE/VENDA (Livre Digitação) -->
+        <div id="dados-cliente-info">
+            <div class="campo">
+                <label for="clienteInput">NOME DO CLIENTE</label>
+                <input type="text" id="clienteInput" placeholder="Nome Completo">
+            </div>
+            <div class="campo">
+                <label for="corretorInput">CORRETOR</label>
+                <input type="text" id="corretorInput" placeholder="Nome do Corretor">
+            </div>
+            <div class="campo">
+                <label for="gerenteInput">GERENTE</label>
+                <input type="text" id="gerenteInput" placeholder="Nome do Gerente">
+            </div>
+            <div class="campo">
+                <label for="imobiliariaInput">IMOBILIÁRIA</label>
+                <input type="text" id="imobiliariaInput" placeholder="Nome da Imobiliária">
+            </div>
+        </div>
+
+        <!-- DADOS DA UNIDADE (Dropdown e Infos Readonly) -->
+        <div id="dados-unidade">
+            <!-- CAMPO: EMPREENDIMENTO SELECIONADO NA HOME -->
+            <div class="campo">
+                <label for="empreendimentoDisplay">EMPREENDIMENTO</label>
+                <p id="empreendimentoDisplay" style="font-weight: 700; color: var(--header-blue);"></p>
+            </div>
+            <!-- NOVO CAMPO: UNIDADE (lista suspensa filtrada) -->
+            <div class="campo">
+                <label for="unidadeSelect">UNIDADE</label>
+                <select id="unidadeSelect" disabled>
+                    <option value="">Selecione a Unidade</option>
+                </select>
+            </div>
+            <!-- CAMPO Ocultável para Horizontal -->
+            <div class="campo" data-horizontal-hide>
+                <label for="vagaGaragemInput">VAGA DE GARAGEM</label>
+                <input type="text" id="vagaGaragemInput" readonly>
+            </div>
+            <!-- CAMPO Ocultável para Horizontal -->
+            <div class="campo" data-horizontal-hide>
+                <label for="escaninhoInput">ESCANINHO</label>
+                <input type="text" id="escaninhoInput" readonly>
+            </div>
+            <!-- CAMPO Ocultável para Horizontal -->
+            <div class="campo" data-horizontal-hide>
+                <label for="areaEscInput">ÁREA ESC. (m²)</label>
+                <input type="text" id="areaEscInput" readonly>
+            </div>
+            <div class="campo">
+                <label for="areaUnidade">ÁREA TOTAL (m²)</label>
+                <input type="text" id="areaUnidade" readonly>
+            </div>
+            <div class="campo">
+                <label for="valorTabela">VALOR DE TABELA (R$)</label>
+                <p id="valorTabela">R$ 0,00</p>
+            </div>
+            <!-- CAMPO Ocultável para Horizontal -->
+            <div class="campo" data-horizontal-hide>
+                <label>MÊS DE ENTREGA</label>
+                <p id="mesEntregaDisplay">-</p> <!-- Conteúdo será populado via JS -->
+            </div>
+            <!-- CAMPO Ocultável para Horizontal -->
+            <div class="campo" data-horizontal-hide>
+                <label>MESES ATÉ ENTREGA</label>
+                <p id="mesesAteEntregaDisplay">-</p> 
+            </div>
+        </div>
+        
+        <!-- 2. DADOS TABELA -->
+        <h3 class="section-header">2. CONDIÇÃO PADRÃO</h3>
+        
+        <!-- NOVO: Container para Seleção da Condição Padrão (APENAS HORIZONTAL) -->
+        <div id="condicao-padrao-selector-container" style="display: none;">
+            <div class="campo">
+                <label for="condicaoPadraoSelect">CONDIÇÃO PADRÃO</label>
+                <select id="condicaoPadraoSelect">
+                    <!-- Opções inseridas via JS -->
+                </select>
+            </div>
+        </div>
+
+        <!-- NOVO AVISO PARA SEÇÃO 2 -->
+        <div class="info-box">
+            <p>
+                *Não é possível retirar séries de pagamentos desta tabela. Para simular sua proposta e fazer alterações, utilize a Seção 3. SIMULAÇÃO.
+            </p>
+        </div>
+        <!-- NOVO: Estrutura de Tabela -->
+        <table class="series-table" id="dados-tabela-container">
+            <thead>
+                <tr id="dados-tabela-header">
+                    <th style="width: 15%;">Série</th>
+                    <th>Nº Parcelas</th>
+                    <th>Periodicidade</th>
+                    <th>Data de Início</th>
+                    <th>Data Fim</th>
+                    <th>Valor da Parcela (R$)</th>
+                    <th>Valor Total da Série</th>
+                    <th style="width: 7%;">%</th>
+                </tr>
+            </thead>
+            <tbody id="dados-tabela">
+                <!-- Linhas inseridas via JS -->
+            </tbody>
+        </table>
+        
+        <!-- 3. DADOS PROPOSTA -->
+        <h3 class="section-header">3. SIMULAÇÃO (Editável)</h3>
+        
+        <!-- NOVO: CONTROLES DE VGV DESEJADO (Apenas Horizontal) -->
+        <div id="vgv-controls" style="display: none;">
+            <div class="campo">
+                <label for="m2-desejado-input">M² DESEJADO (R$/m²)</label>
+                <input type="text" id="m2-desejado-input" class="proposta-input">
+            </div>
+            <div class="campo">
+                <label>ÁREA TOTAL (m²)</label>
+                <p id="area-total-vgv-display">-</p>
+            </div>
+            <div class="campo">
+                <label>VGV DESEJADO (R$)</label>
+                <p id="vgv-desejado-display" class="valor-total-destaque">R$ 0,00</p>
+            </div>
+        </div>
+
+        <!-- NOVO BLOCO DE AVISOS PARA SEÇÃO 3 -->
+        <div class="info-box">
+            <h4>Regras de Simulação:</h4>
+            <ul>
+                <li>Adicione no máximo **12 séries de pagamentos** na sua proposta (incluindo as séries padrão).</li>
+                <li>Caso uma determinada série não atenda o fluxo desejado, você pode **zerá-la** (reduzindo o nº de parcelas, seu valor ou excluindo).</li>
+                <li>Para criar uma série que atenda o fluxo desejado, clique em **"Adicionar Série Adicional"**.</li>
+                <li id="price-alert" style="color: var(--header-blue); display: none;">
+                    <strong>ALERTA PRICE (Horizontal):</strong> O **% Nominal (Editável)** das séries padrão é editável. Ao alterá-lo, o Valor da Parcela é recalculado automaticamente com juros de ${document.getElementById('taxa-vpl-input')?.value || '0,69%'} (exceto Ato) pela Tabela PRICE, baseado no **VGV Desejado**.
+                </li>
+            </ul>
+        </div>
+
+        <div id="proposta-summary">
+            <div class="campo" id="valor-proposta-campo">
+                <label>VALOR DA PROPOSTA (R$)</label>
+                <p id="valorProposta">R$ 0,00</p>
+            </div>
+            <div class="campo">
+                <label for="diaPagamentoSelect">Dia de Pagamento</label>
+                <select id="diaPagamentoSelect">
+                    <option value="5">5</option>
+                    <option value="10">10</option>
+                    <option value="15">15</option>
+                    <option value="20">20</option>
+                </select>
+            </div>
+            <div class="campo">
+                <label>Data de Referência (1ª Parcela)</label>
+                <p id="primeiraParcelaData"></p>
+            </div>
+        </div>
+        <!-- NOVO: Estrutura de Tabela -->
+        <table class="series-table" id="dados-proposta-container">
+            <thead>
+                <tr id="dados-proposta-header">
+                    <th style="width: 15%;">Série</th>
+                    <th>Nº Parcelas</th>
+                    <th>% desejado</th>
+                    <th>Periodicidade</th>
+                    <th>Data de Início</th>
+                    <th>Data Fim</th>
+                    <th>Valor da Parcela (R$)</th>
+                    <th style="width: 7%;">%</th>
+                    <th class="remove-col">Remover</th> <!-- NOVO CABEÇALHO REMOVER -->
+                </tr>
+            </thead>
+            <tbody id="dados-proposta">
+                <!-- Linhas inseridas via JS -->
+            </tbody>
+        </table>
+        <div class="button-container">
+            <button id="add-serie-btn">+ Adicionar Série Adicional</button>
+            <!-- BOTÃO VALOR À VISTA -->
+            <button id="valorAVistaBtn">Valor à Vista</button>
+            <button id="resetPropostaBtn">Voltar ao Padrão</button>
+
+            <!-- NOVOS BOTÕES SALVAR/CARREGAR PROPOSTA (LABEL ALTERADO) -->
+            <button id="exportarPropostaBtn">Salvar Proposta</button>
+            <!-- BOTÃO APLICAR DESCONTO -->
+            <button id="aplicarDescontoBtn">Aplicar Desconto</button>
+
+            <button id="importarPropostaTriggerBtn">Carregar Proposta</button>
+            <input type="file" id="importarPropostaInput" accept=".json" style="display: none;">
+        </div>
+    </div> <!-- Fim do #pdf-page-1 -->
+
+    <!-- Wrapper para a Página 2 do PDF -->
+    <div id="pdf-page-2">
+        <!-- 4. VALIDADORES -->
+        <h3 class="section-header">4. COMPARATIVOS</h3>
+        
+        <!-- CAMPO DE TAXA VPL EDITÁVEL (COMPACTADO) -->
+        <div id="taxa-vpl-container">
+            <label for="taxa-vpl-input">Taxa Comparativa:</label>
+            <input type="text" id="taxa-vpl-input" value="0,80%" class="proposta-input">
+        </div>
+        
+        <div id="validadores-section">
+            <div class="validator-box" id="val-comparativo-box">
+                <h4>Comparativo de Valores</h4>
+                <table class="comparison-table">
+                    <thead><tr><th>Descrição</th><th>Valor</th></tr></thead>
+                    <tbody>
+                        <tr><td>Valor de Tabela</td><td id="val-tabela">R$ 0,00</td></tr>
+                        <tr><td>Valor da Proposta</td><td id="val-proposta">R$ 0,00</td></tr>
+                        <tr><td>Diferença (R$)</td><td id="val-diff-abs">R$ 0,00</td></tr>
+                        <tr><td>Diferença (%)</td><td id="val-diff-perc">0,00%</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            <div class="validator-box" id="vpl-comparativo-box">
+                <h4>Comparativo de Valor Presente</h4>
+                <table class="comparison-table">
+                    <thead><tr><th>Descrição</th><th>Valor</th></tr></thead>
+                    <tbody>
+                        <tr><td>VPL Tabela</td><td id="vpl-tabela">R$ 0,00</td></tr>
+                        <tr><td>VPL Proposta</td><td id="vpl-proposta">R$ 0,00</td></tr>
+                        <tr><td>Diferença (R$)</td><td id="vpl-diff-abs">R$ 0,00</td></tr>
+                        <tr><td>Diferença (%)</td><td id="vpl-diff-perc">0,00%</td></tr>
+                    </tbody>
+                </table>
+            </div>
+             <div class="validator-box" id="m2-comparativo-box">
+                <h4>Comparativo Preço m²</h4>
+                <!-- TABELA ALTERADA PARA DUAS COLUNAS DE VALOR -->
+                <table class="comparison-table" id="m2-comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Descrição</th>
+                            <th>Valor Nominal</th>
+                            <th>Valor Presente</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Tabela (R$/m²)</td>
+                            <td id="m2-nominal-tabela">R$ 0,00</td>
+                            <td id="m2-presente-tabela">R$ 0,00</td>
+                        </tr>
+                        <tr>
+                            <td>Proposta (R$/m²)</td>
+                            <td id="m2-nominal-proposta">R$ 0,00</td>
+                            <td id="m2-presente-proposta">R$ 0,00</td>
+                        </tr>
+                        <tr>
+                            <!-- ID para a diferença nominal em R$ -->
+                            <td>Diferença (R$/m²)</td>
+                            <td id="m2-diff-abs-nominal" class="diff-pos">R$ 0,00</td>
+                            <td id="m2-diff-abs-presente" class="diff-pos">R$ 0,00</td>
+                        </tr>
+                        <tr>
+                            <td>Diferença (%)</td>
+                            <td id="m2-diff-perc-nominal" class="diff-pos">0,00%</td>
+                            <td id="m2-diff-perc-presente" class="diff-pos">0,00%</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <!-- Comparativo Captação Pré-chaves (Modificado) -->
+            <div class="validator-box" id="pre-chaves-box">
+                <h4>Comparativo Captação Pré-chaves</h4>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Descrição</th>
+                            <th class="cap-col-valor">Valor</th>
+                            <th class="cap-col-perc">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Tabela</td><td id="prechaves-tabela">R$ 0,00</td><td id="prechaves-tabela-perc">0,00%</td></tr>
+                        <tr><td>Proposta</td><td id="prechaves-proposta">R$ 0,00</td><td id="prechaves-proposta-perc">0,00%</td></tr>
+                        <tr><td>Diferença (R$)</td><td id="prechaves-diff-abs" colspan="2">R$ 0,00</td></tr>
+                        <tr><td>Diferença (%)</td><td id="prechaves-diff-perc" colspan="2">0,00%</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- NOVO: Comparativo Captação Pós-chaves -->
+            <div class="validator-box" id="pos-chaves-box">
+                <h4>Comparativo Captação Pós-chaves</h4>
+                <table class="comparison-table">
+                    <thead>
+                        <tr>
+                            <th>Descrição</th>
+                            <th class="cap-col-valor">Valor</th>
+                            <th class="cap-col-perc">%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr><td>Tabela</td><td id="poschaves-tabela">R$ 0,00</td><td id="poschaves-tabela-perc">0,00%</td></tr>
+                        <tr><td>Proposta</td><td id="poschaves-proposta">R$ 0,00</td><td id="poschaves-proposta-perc">0,00%</td></tr>
+                        <tr><td>Diferença (R$)</td><td id="poschaves-diff-abs" colspan="2">R$ 0,00</td></tr>
+                        <tr><td>Diferença (%)</td><td id="poschaves-diff-perc" colspan="2">0,00%</td></tr>
+                    </tbody>
+                </table>
+            </div>
+            
+            <!-- MODIFICADO: Recebimento Anual (Layout Compacto) -->
+            <div class="validator-box" id="recebimento-anual-box" style="grid-column: 1 / -1;">
+                <h4>Recebimento Anual</h4>
+                <table class="comparison-table" id="recebimento-anual-table">
+                    <thead>
+                        <tr>
+                            <th>Ano</th>
+                            <th>Tabela</th>
+                            <th>Proposta</th>
+                            <th>Diferença</th>
+                            <th>%</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1º Ano</td>
+                            <td id="ano1-tabela">R$ 0,00</td>
+                            <td id="ano1-proposta">R$ 0,00</td>
+                            <td id="ano1-diff-abs"></td>
+                            <td id="ano1-diff-perc"></td>
+                        </tr>
+                        <tr>
+                            <td>2º Ano</td>
+                            <td id="ano2-tabela">R$ 0,00</td>
+                            <td id="ano2-proposta">R$ 0,00</td>
+                            <td id="ano2-diff-abs"></td>
+                            <td id="ano2-diff-perc"></td>
+                        </tr>
+                        <tr>
+                            <td>3º Ano</td>
+                            <td id="ano3-tabela">R$ 0,00</td>
+                            <td id="ano3-proposta">R$ 0,00</td>
+                            <td id="ano3-diff-abs"></td>
+                            <td id="ano3-diff-perc"></td>
+                        </tr>
+                        <tr>
+                            <td>4º Ano</td>
+                            <td id="ano4-tabela">R$ 0,00</td>
+                            <td id="ano4-proposta">R$ 0,00</td>
+                            <td id="ano4-diff-abs"></td>
+                            <td id="ano4-diff-perc"></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- NOVO: Gráfico de Fluxo Acumulado -->
+            <div class="validator-box" id="fluxo-grafico-box" style="grid-column: 1 / -1; margin-top: 15px;">
+                <h4>Comparativo de Fluxo de Caixa Acumulado</h4>
+                <div style="height: 300px;">
+                    <canvas id="cumulativeFlowChart"></canvas>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 5. EXPORTAÇÃO -->
+        <h3 class="section-header">5. EXPORTAÇÃO</h3>
+        <div class="validator-box" id="fluxo-preview-box">
+            <h4>Pré-visualização do Fluxo de Pagamentos</h4>
+            <div class="table-scroll-container">
+                <table class="comparison-table" id="fluxo-preview-table">
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Fluxo Tabela (R$)</th>
+                            <th>Fluxo Proposta (R$)</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Linhas inseridas via JS -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+        <div class="button-container">
+            <button id="exportarFluxosBtn">Exportar Fluxos para CSV</button>
+            <!-- BOTÃO PDF -->
+            <button id="exportarPDFBtn">Exportar para PDF</button>
+        </div>
+    </div> <!-- Fim do #pdf-page-2 -->
+
+</div> <!-- Fim do #app-view -->
+
+<!-- Modal de Alerta Customizada -->
+<div id="custom-alert" class="custom-alert" style="display: none;">
+    <p id="custom-alert-message"></p>
+    <button onclick="document.getElementById('custom-alert').style.display = 'none';">OK</button>
+</div>
+
+<!-- Modal de Desconto (Meta VPL) -->
+<div id="modal-desconto" class="modal-overlay">
+    <div class="modal-content">
+        <h3>Aplicar Desconto (Meta VPL)</h3>
+        <label for="input-desconto-perc">Desconto desejado (%):</label>
+        <input type="number" id="input-desconto-perc" placeholder="Ex: 2" step="0.01">
+        <p style="font-size: 0.8em; color: #666; margin-top: 3px;">
+            A diferença do PV da Proposta será X% menor que o PV da Tabela.
+        </p>
+        
+        <label for="select-desconto-serie">Aplicar na série:</label>
+        <select id="select-desconto-serie">
+            <!-- Opções serão preenchidas via JS -->
+        </select>
+        
+        <div class="modal-buttons">
+            <button id="btn-cancelar-desconto">Cancelar</button>
+            <button id="btn-confirmar-desconto">OK</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    (() => {
+        // --- CONFIGURAÇÕES ---
+        // URL para buscar dados das UNIDADES (Empreendimento, Unidade, Status, Mês de Entrega, Valor)
+        const GOOGLE_SHEET_UNIDADES_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQSmybR1Wxmkdne8ZW7pMhh8UK3ZfWyXcUngpvaXDf2jFBpOxK7Vte-DLVoMpwAG7ikVq8yC9nXWxB7/pub?gid=81511674&single=true&output=csv';
+        // URL para buscar a configuração de FLUXO de pagamentos
+        const GOOGLE_SHEET_FLUXO_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQSmybR1Wxmkdne8ZW7pMhh8UK3ZfWyXcUngpvaXDf2jFBpOxK7Vte-DLVoMpwAG7ikVq8yC9nXWxB7/pub?gid=1481730930&single=true&output=csv';
+        // URL para Imagens dos Empreendimentos
+        const GOOGLE_SHEET_IMAGENS_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQSmybR1Wxmkdne8ZW7pMhh8UK3ZfWyXcUngpvaXDf2jFBpOxK7Vte-DLVoMpwAG7ikVq8yC9nXWxB7/pub?gid=1653966469&single=true&output=csv';
+        // NOVO URL para o Logo
+        const GOOGLE_SHEET_LOGO_URL = 'https://docs.google.com/spreadsheets/d/e/2PACX-1vQSmybR1Wxmkdne8ZW7pMhh8UK3ZfWyXcUngpvaXDf2jFBpOxK7Vte-DLVoMpwAG7ikVq8yC9nXWxB7/pub?gid=1748791399&single=true&output=csv';
+
+        const PROPOSTA_DEBOUNCE_TIME = 4000;
+        const MAX_MONTHS_OPTIONS = 60; 
+        const DEFAULT_LOGO_FALLBACK = 'https://placehold.co/150x45/E0E0E0/333333?text=Logo+N/D';
+
+        // --- REFERÊNCIAS DO DOM ---
+        const homeView = document.getElementById('home-view');
+        const appView = document.getElementById('app-view');
+        const empreendimentosVerticaisContainer = document.getElementById('empreendimentos-verticais');
+        const empreendimentosHorizontaisContainer = document.getElementById('empreendimentos-horizontais');
+        
+        const empreendimentoDisplay = document.getElementById('empreendimentoDisplay'); 
+        const unidadeSelect = document.getElementById('unidadeSelect'); 
+        
+        // Seletores de campos para ocultar em Horizontal
+        const horizontalHideFields = document.querySelectorAll('[data-horizontal-hide]'); 
+
+        const vagaGaragemInput = document.getElementById('vagaGaragemInput');
+        const escaninhoInput = document.getElementById('escaninhoInput');
+        const areaEscInput = document.getElementById('areaEscInput');
+        const areaUnidadeInput = document.getElementById('areaUnidade');
+        const valorTabelaEl = document.getElementById('valorTabela');
+        const dadosTabelaContainer = document.getElementById('dados-tabela'); 
+        const dadosPropostaContainer = document.getElementById('dados-proposta'); 
+        const valorPropostaEl = document.getElementById('valorProposta');
+        // NOVO: Campo a ser ocultado na Seção 3
+        const valorPropostaCampo = document.getElementById('valor-proposta-campo'); 
+        
+        const dataHojeEl = document.getElementById('dataHoje');
+        const addSerieBtn = document.getElementById('add-serie-btn');
+        const valorAVistaBtn = document.getElementById('valorAVistaBtn'); 
+        const exportarFluxosBtn = document.getElementById('exportarFluxosBtn');
+        const exportarPDFBtn = document.getElementById('exportarPDFBtn'); 
+        const diaPagamentoSelect = document.getElementById('diaPagamentoSelect');
+        const primeiraParcelaDataEl = document.getElementById('primeiraParcelaData');
+        const mesEntregaDisplay = document.getElementById('mesEntregaDisplay'); 
+        const mesesAteEntregaDisplay = document.getElementById('mesesAteEntregaDisplay');
+        const taxaVPLInput = document.getElementById('taxa-vpl-input');
+        const returnHomeBtn = document.getElementById('returnHomeBtn'); 
+        
+        // NOVAS REFERÊNCIAS PARA SALVAR/CARREGAR
+        const exportarPropostaBtn = document.getElementById('exportarPropostaBtn');
+        const importarPropostaTriggerBtn = document.getElementById('importarPropostaTriggerBtn');
+        const importarPropostaInput = document.getElementById('importarPropostaInput');
+        
+        // NOVAS REFERÊNCIAS PARA O LOGO
+        const homeLogoEl = document.getElementById('home-logo');
+        const appLogoEl = document.getElementById('app-logo');
+        
+        // NOVAS REFERÊNCIAS PARA SELEÇÃO DE CONDIÇÃO PADRÃO
+        const condicaoPadraoSelectContainer = document.getElementById('condicao-padrao-selector-container');
+        const condicaoPadraoSelect = document.getElementById('condicaoPadraoSelect');
+        const priceAlertEl = document.getElementById('price-alert');
+
+        // NOVAS REFERÊNCIAS PARA VGV CONTROLS
+        const vgvControls = document.getElementById('vgv-controls');
+        const m2DesejadoInput = document.getElementById('m2-desejado-input');
+        const areaTotalVGVDisplay = document.getElementById('area-total-vgv-display');
+        const vgvDesejadoDisplay = document.getElementById('vgv-desejado-display');
+        
+        // Referências para os headers
+        const dadosTabelaHeader = document.getElementById('dados-tabela-header');
+        const dadosPropostaHeader = document.getElementById('dados-proposta-header');
+
+
+        // NOVAS REFERÊNCIAS PARA O MODAL DE DESCONTO
+        const aplicarDescontoBtn = document.getElementById('aplicarDescontoBtn');
+        const modalDesconto = document.getElementById('modal-desconto');
+        const btnCancelarDesconto = document.getElementById('btn-cancelar-desconto');
+        const btnConfirmarDesconto = document.getElementById('btn-confirmar-desconto');
+        const inputDescontoPerc = document.getElementById('input-desconto-perc');
+        const selectDescontoSerie = document.getElementById('select-desconto-serie');
+
+        // NOVO: Referências para os campos de Cliente/Venda
+        const clienteInput = document.getElementById('clienteInput');
+        const corretorInput = document.getElementById('corretorInput');
+        const gerenteInput = document.getElementById('gerenteInput');
+        const imobiliariaInput = document.getElementById('imobiliariaInput');
+
+
+        // --- ESTADO DA APLICAÇÃO ---
+        let unidadesDB = [];
+        let fluxoDB = []; 
+        let imagensDB = []; 
+        let empreendimentoSelecionadoNome = null; 
+        let unidadeSelecionada = null; 
+        let valorTabelaAtual = 0;
+        let areaTotalAtual = 0; // Novo estado para Area Total
+        let vgvDesejado = 0; // Novo estado para VGV Desejado
+        let serieAdicionalCounter = 0;
+        let refDate; 
+        let cumulativeChartInstance = null; 
+        let logoUrl = DEFAULT_LOGO_FALLBACK; 
+        
+        // NOVAS VARIÁVEIS DE ESTADO
+        let empreendimentosVerticais = [];
+        let empreendimentosHorizontais = [];
+        let empreendimentosTipoMap = {}; // Para mapear o tipo
+        let tipoEmpreendimentoAtual = null; 
+        let m2DesejadoOriginal = 0; // NOVO: M² Desejado de Tabela
+
+        
+        // --- FUNÇÕES UTILITÁRIAS ---
+        const formatadorBRL = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+        
+        const debounce = (fn, wait) => { 
+            let t;
+            return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), wait); };
+        };
+
+        const debouncedHandlePropostaChange = debounce(() => {
+            handlePropostaChange();
+        }, PROPOSTA_DEBOUNCE_TIME);
+        
+        // Função utilitária para exibir a mensagem
+        function showAlertMessage(message) {
+            document.getElementById('custom-alert-message').textContent = message;
+            document.getElementById('custom-alert').style.display = 'block';
+        }
+
+        function parseValue(value) {
+            if (typeof value !== 'string') value = String(value);
+            if (!value) return 0;
+            
+            let cleanValue = value.replace(/[^\d,.]/g, '');
+
+            if (cleanValue.lastIndexOf(',') > cleanValue.lastIndexOf('.')) {
+                cleanValue = cleanValue.replace(/\./g, '').replace(',', '.');
+            } else {
+                cleanValue = cleanValue.replace(/,/g, '');
+            }
+            
+            return parseFloat(cleanValue) || 0;
+        }
+
+        // Função para formatar o valor monetário com pontos de milhar e vírgula decimal
+        function formatCurrencyInput(input) {
+            let value = input.value.replace(/\D/g, '');
+            if (value === '') { input.value = ''; return; }
+            
+            value = (parseInt(value, 10) / 100).toFixed(2).replace('.', ',');
+            
+            input.value = value.replace(/(\d)(?=(\d{3})+(?!\d)+,)/g, '$1.');
+        }
+
+        // Função para formatar o valor percentual com vírgula decimal
+        function formatPercentInput(input) {
+            let value = input.value.replace(/[^\d,]/g, ''); // Remove tudo exceto dígitos e vírgula
+            if (value === '') { input.value = ''; return; }
+            
+            // Permite apenas uma vírgula
+            const parts = value.split(',');
+            if (parts.length > 2) {
+                value = parts[0] + ',' + parts.slice(1).join('');
+            }
+            
+            input.value = value + '%';
+        }
+        
+        // NOVO: Função para formatar o input de R$/m² (Sem o símbolo R$)
+        function formatM2Input(input) {
+             let value = input.value.replace(/\D/g, '');
+            if (value === '') { input.value = ''; return; }
+            
+            value = (parseInt(value, 10) / 100).toFixed(2).replace('.', ',');
+            
+            input.value = value.replace(/(\d)(?=(\d{3})+(?!\d)+,)/g, '$1.');
+        }
+
+        // Nova função para obter o valor decimal da Taxa VPL
+        function getTaxaVPL() {
+            if (!taxaVPLInput) return 0.008; 
+            
+            let value = taxaVPLInput.value.replace('%', '');
+            const percentual = parseValue(value);
+            return percentual / 100;
+        }
+        
+        // --- FUNÇÕES FINANCEIRAS (PRICE/PGTO) ---
+
+        /**
+         * Calcula o valor da prestação (PMT) da Tabela PRICE.
+         * @param {number} rate Taxa periódica em decimal (e.g., 0.0069).
+         * @param {number} nper Número total de períodos.
+         * @param {number} pv Valor presente (principal a ser financiado).
+         * @returns {number} O valor da prestação (PMT).
+         */
+        function calculatePMT(rate, nper, pv) {
+            if (nper <= 0 || pv <= 0) return 0;
+            if (rate === 0) return pv / nper;
+            // Formula: PV * [ i / (1 - (1 + i)^-n) ]
+            const pmt = pv * (rate / (1 - Math.pow(1 + rate, -nper)));
+            return pmt;
+        }
+
+        /**
+         * Converte a taxa mensal para a taxa equivalente do período (periodicidade).
+         * @param {number} monthlyRateDecimal Taxa mensal em decimal (e.g., 0.0069).
+         * @param {number} periodicity Periodicidade (1=Mensal, 6=Semestral, 12=Anual).
+         * @returns {number} A taxa equivalente periódica em decimal.
+         */
+        function getPeriodicRate(monthlyRateDecimal, periodicity) {
+            if (periodicity === 0) return 0; 
+            if (periodicity === 1) return monthlyRateDecimal;
+            // i_period = (1 + i_monthly)^n - 1
+            return Math.pow(1 + monthlyRateDecimal, periodicity) - 1;
+        }
+
+        // --- FUNÇÕES DE DATA E FLUXO ---
+        
+        function getDateFromMonthOffset(mesOffset) {
+            const day = parseInt(diaPagamentoSelect.value);
+            const date = new Date();
+            date.setHours(0, 0, 0, 0);
+
+            date.setDate(day); 
+            
+            date.setMonth(date.getMonth() + mesOffset - 1);
+
+            if (date.getDate() !== day && day > 28) {
+                date.setDate(0); 
+            }
+            
+            return date;
+        }
+        
+        function getPaymentDate(mesOffset) {
+            return getDateFromMonthOffset(mesOffset).toLocaleDateString('pt-BR');
+        }
+
+        /**
+         * Obtém o objeto Date a partir da string YYYY-MM-DD
+         */
+        function getDateFromInput(dateString) {
+            if (!dateString) return null;
+            const [year, month, day] = dateString.split('-').map(Number);
+            // Mês em JS é 0-based
+            const date = new Date(year, month - 1, day); 
+            date.setHours(0, 0, 0, 0);
+            return date;
+        }
+        
+        /**
+         * Calcula o offset (Mês N) da data em relação à refDate (Mês 1).
+         * @param {Date} date Data a ser comparada.
+         * @returns {number} O número do mês (Mês 1, Mês 2, ...).
+         */
+        function getMonthOffsetFromDate(date) {
+            if (!date || !refDate) return 1;
+
+            const baseYear = refDate.getFullYear();
+            const baseMonth = refDate.getMonth();
+            const targetYear = date.getFullYear();
+            const targetMonth = date.getMonth();
+
+            const offset = (targetYear - baseYear) * 12 + (targetMonth - baseMonth) + 1;
+            return Math.max(1, offset); // Offset mínimo é 1
+        }
+        
+        /**
+         * Retorna a data no formato YYYY-MM-DD (ISO)
+         * @param {number} mesOffset O mês (Mês 1, Mês 2, ...)
+         */
+        function getPaymentDateISO(mesOffset) {
+             const date = getDateFromMonthOffset(mesOffset);
+             return date.toISOString().substring(0, 10);
+        }
+
+        function updateRefDate() {
+            refDate = getDateFromMonthOffset(1);
+            primeiraParcelaDataEl.textContent = refDate.toLocaleDateString('pt-BR');
+        }
+        
+        // Meses em português (para formatar a data de entrega)
+        const MESES_PTBR = [
+            "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", 
+            "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
+        ];
+
+        /**
+         * Converte o texto do MÊS DE ENTREGA para um offset de mês relativo ao refDate.
+         * Retorna Infinity se não for possível converter.
+         */
+        function parseMesEntregaOffset() {
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            if (isHorizontal || !refDate) { // Se for horizontal, não calcula
+                 mesesAteEntregaDisplay.textContent = '-';
+                 return Infinity; 
+            }
+            
+            const mesEntregaText = mesEntregaDisplay.textContent;
+            if (!mesEntregaText || mesEntregaText === '-') {
+                mesesAteEntregaDisplay.textContent = '-';
+                return Infinity; 
+            }
+
+            const parts = mesEntregaText.replace(/[-\/.]/g, ' ').split(/\s+/).filter(Boolean);
+            
+            let mesIndex; // 0-based
+            let anoCompleto;
+            
+            if (parts.length === 3 && !isNaN(parseInt(parts[0])) && !isNaN(parseInt(parts[1])) && !isNaN(parseInt(parts[2])) && parts[2].length === 4) {
+                 // Formato DD/MM/YYYY ou DD MM YYYY. Usamos o mês (parts[1]) e ano (parts[2])
+                 mesIndex = parseInt(parts[1]) - 1; 
+                 anoCompleto = parseInt(parts[2]);
+            } else if (parts.length === 2 && !isNaN(parseInt(parts[0])) && !isNaN(parseInt(parts[1]))) {
+                 // Formato MM/YYYY ou M/YYYY
+                 if (parts[1].length === 4) {
+                    mesIndex = parseInt(parts[0]) - 1;
+                    anoCompleto = parseInt(parts[1]);
+                 }
+            } else if (parts.length >= 2) {
+                // Tenta tratar NomeMês/AA ou NomeMês/YYYY (Julho/29 ou Julho/2029)
+                const mesStr = parts[0].toLowerCase().substring(0, 3);
+                const mesesMap = {'jan': 0, 'fev': 1, 'mar': 2, 'abr': 3, 'mai': 4, 'jun': 5, 'jul': 6, 'ago': 7, 'set': 8, 'out': 9, 'nov': 10, 'dez': 11};
+                mesIndex = mesesMap[mesStr];
+                
+                let anoStr = parts[1];
+                let anoCandidate = parseInt(anoStr);
+                
+                if (isNaN(mesIndex) || isNaN(anoCandidate)) {
+                    mesesAteEntregaDisplay.textContent = '-';
+                    return Infinity;
+                }
+                
+                if (anoStr.length === 2) { 
+                    anoCompleto = 2000 + anoCandidate;
+                } else {
+                    anoCompleto = anoCandidate;
+                }
+            } else {
+                 mesesAteEntregaDisplay.textContent = '-';
+                 return Infinity;
+            }
+
+            if (mesIndex === undefined || isNaN(anoCompleto) || mesIndex < 0 || mesIndex > 11) {
+                mesesAteEntregaDisplay.textContent = '-';
+                return Infinity;
+            }
+
+            // Data de entrega (primeiro dia do mês de entrega)
+            const entregaDate = new Date(anoCompleto, mesIndex, 1);
+            // Data de referência (primeiro dia do mês da 1ª parcela)
+            const refDateBase = new Date(refDate.getFullYear(), refDate.getMonth(), 1); 
+
+            // Cálculo da diferença total de meses
+            let diffMonths = (entregaDate.getFullYear() - refDateBase.getFullYear()) * 12;
+            diffMonths += entregaDate.getMonth() - refDateBase.getMonth();
+            
+            // O offset é a diferença em meses + 1 (pois a 1ª parcela é Mês 1)
+            const mesEntregaOffset = Math.max(1, diffMonths + 1);
+            
+            // Atualiza o campo "MESES ATÉ ENTREGA" (apenas o diffMonths, que é o Meses Até)
+            mesesAteEntregaDisplay.textContent = diffMonths < 0 ? 0 : diffMonths;
+
+            return mesEntregaOffset; 
+        }
+
+        // --- LÓGICA DE CARREGAMENTO DE DADOS ---
+
+        function updateDate(){
+            const today = new Date();
+            const options = { year: 'numeric', month: 'long', day: 'numeric' };
+            dataHojeEl.textContent = today.toLocaleDateString('pt-BR', options);
+        }
+        
+        function returnToHome() {
+            clearUnitData();
+            empreendimentoSelecionadoNome = null;
+            tipoEmpreendimentoAtual = null; // Limpa o tipo
+            m2DesejadoOriginal = 0; // Limpa o valor original
+            appView.style.display = 'none';
+            homeView.style.display = 'block';
+            popularEmpreendimentosHome(); 
+        }
+
+        function clearUnitData() {
+            unidadeSelecionada = null; 
+            vagaGaragemInput.value = '';
+            escaninhoInput.value = '';
+            areaEscInput.value = '0,00';
+            areaUnidadeInput.value = '0,00';
+            valorTabelaAtual = 0;
+            areaTotalAtual = 0; // Limpa área total
+            vgvDesejado = 0; // Limpa VGV
+            m2DesejadoOriginal = 0; // Limpa o valor original
+            
+            valorTabelaEl.textContent = formatadorBRL.format(0);
+            mesEntregaDisplay.textContent = '-'; 
+            mesesAteEntregaDisplay.textContent = '-'; // Limpa o novo campo
+            dadosTabelaContainer.innerHTML = '';
+            dadosPropostaContainer.innerHTML = '';
+            // Limpa os campos de cliente/venda
+            clienteInput.value = '';
+            corretorInput.value = '';
+            gerenteInput.value = '';
+            imobiliariaInput.value = '';
+
+            // Limpa o select de condição
+            condicaoPadraoSelect.innerHTML = '';
+            condicaoPadraoSelectContainer.style.display = 'none';
+            if (priceAlertEl) priceAlertEl.style.display = 'none'; // Oculta o alerta PRICE
+            if (vgvControls) vgvControls.style.display = 'none'; // Oculta VGV Controls
+            if (valorPropostaCampo) valorPropostaCampo.style.display = 'flex'; // Garante que volte para o default
+            
+            // Restaura os headers para o padrão Vertical
+            resetTableHeaders(false); 
+
+            // Chama handlePropostaChange para limpar os validadores
+            handlePropostaChange(); 
+        }
+
+        async function fetchCSV(url, maxRetries = 3) {
+            for (let attempt = 1; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) {
+                        if (attempt === maxRetries) {
+                            throw new Error(`Erro na rede após ${maxRetries} tentativas: ${response.statusText}`);
+                        }
+                        throw new Error(`Tentativa ${attempt} falhou: ${response.statusText}`);
+                    }
+                    
+                    const csvText = await response.text();
+                    
+                    const lines = csvText.split(/\r?\n/).filter(line => line.trim() !== '');
+                    if (lines.length === 0) return { headers: [], data: [] };
+
+                    // O regex é melhor que o split simples para lidar com vírgulas dentro de aspas
+                    const rawHeaders = lines[0].match(/(".*?"|[^",\r\n]+)(?=\s*,|\s*$)/g).map(h => h.trim().replace(/"/g, ''));
+                    // headers[9] será o "tipo_de_empreendimento" na sheet de UNIDADES
+                    // headers[7] será o "nome_da_condicao" na sheet de FLUXO
+                    let headers = rawHeaders.map(h => h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, ''));
+
+                    const data = [];
+                    for (let i = 1; i < lines.length; i++) {
+                        const values = lines[i].match(/(".*?"|[^",\r\n]+)(?=\s*,|\s*$)/g);
+                        if (!values || values.length < headers.length) continue;
+                        
+                        const obj = {};
+                        headers.forEach((header, index) => {
+                            obj[header] = values[index] ? values[index].trim().replace(/^"|"$/g, '') : '';
+                        });
+                        data.push(obj);
+                    }
+                    return { headers, data };
+
+                } catch (error) {
+                    if (attempt === maxRetries) {
+                        console.error('Falha fatal ao carregar dados do CSV:', error.message);
+                        return { headers: [], data: [] };
+                    }
+                    const delay = Math.pow(2, attempt) * 100;
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                }
+            }
+        }
+
+        // Função para atualizar os elementos do logo
+        function updateLogoImages() {
+            if (homeLogoEl) homeLogoEl.src = logoUrl;
+            if (appLogoEl) appLogoEl.src = logoUrl;
+        }
+
+        async function fetchAllData() {
+            const [unidadesResult, fluxoResult, imagensResult, logoResult] = await Promise.all([
+                fetchCSV(GOOGLE_SHEET_UNIDADES_URL),
+                fetchCSV(GOOGLE_SHEET_FLUXO_URL),
+                fetchCSV(GOOGLE_SHEET_IMAGENS_URL),
+                fetchCSV(GOOGLE_SHEET_LOGO_URL) 
+            ]);
+
+            // --- Processamento do Logo ---
+            if (logoResult.data.length > 0 && logoResult.headers.length >= 2) {
+                const logoObj = logoResult.data[0];
+                const logoHeader = logoResult.headers[1]; 
+                const fetchedLogoUrl = logoObj[logoHeader];
+
+                if (fetchedLogoUrl && fetchedLogoUrl.startsWith('http')) {
+                    logoUrl = fetchedLogoUrl;
+                }
+            }
+            updateLogoImages(); 
+
+            // --- Processamento dos outros dados ---
+            
+            // Unidades
+            if (unidadesResult.data.length > 0) {
+                // headers[9] será o "tipo_de_empreendimento"
+                const tipoEmpreendimentoHeader = unidadesResult.headers.length > 9 ? unidadesResult.headers[9] : 'tipo_de_empreendimento_fallback';
+                
+                unidadesDB = unidadesResult.data.map(obj => {
+                    const headers = unidadesResult.headers;
+                    obj.empreendimento = obj[headers[0]] || '';
+                    obj.unidade = obj[headers[1]] || '';
+                    obj.valor_de_tabela = obj[headers[6]] || ''; 
+                    obj.status_da_unidade = obj[headers[7]] || '';
+                    obj.mes_de_entrega = obj[headers[8]] || '';
+                    // NOVO: Mapeia o tipo, usando o header real ou um fallback
+                    obj.tipo_de_empreendimento = obj[tipoEmpreendimentoHeader] ? obj[tipoEmpreendimentoHeader].trim() : 'Vertical'; // Default para Vertical
+                    return obj;
+                }).filter(u => u.unidade && u.empreendimento);
+            } else {
+                 unidadesDB = [];
+            }
+            
+            // Fluxo (AGORA INCLUI NOME DA CONDIÇÃO)
+            if (fluxoResult.data.length > 0) {
+                const fluxoHeaders = fluxoResult.headers;
+                const conditionHeaderName = fluxoHeaders.length > 7 ? fluxoHeaders[7] : null; 
+                
+                fluxoDB = fluxoResult.data.map(obj => {
+                    const headers = fluxoResult.headers;
+                    return {
+                        empreendimento: obj[headers[0]] || '',
+                        nome: obj[headers[1]] || '',
+                        percentual: parseValue(obj[headers[2]]) || 0,
+                        parcelas: parseInt(obj[headers[3]]) || 0,
+                        periodicidade: parseInt(obj[headers[4]]) || 1,
+                        mesInicio: parseInt(obj[headers[5]]) || 1,
+                        // NOVO: Condição Padrão (Coluna H / Índice 7)
+                        nome_da_condicao: conditionHeaderName && obj[conditionHeaderName] ? obj[conditionHeaderName].trim() : 'Padrão', 
+                        id: obj[headers[1]].toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')
+                    };
+                }).filter(f => f.empreendimento && f.nome);
+            } else {
+                 fluxoDB = [];
+            }
+
+            // Imagens (sem alteração)
+            if (imagensResult.data.length > 0) {
+                imagensDB = imagensResult.data.map(obj => {
+                    const headers = imagensResult.headers;
+                    return {
+                        empreendimento: obj[headers[0]] || '',
+                        imagemUrl: obj[headers[1]] || ''
+                    };
+                }).filter(i => i.empreendimento && i.imagemUrl);
+            } else {
+                imagensDB = [];
+            }
+
+            // 1. Extrair empreendimentos distintos e seu tipo
+            empreendimentosTipoMap = {};
+            empreendimentosVerticais = [];
+            empreendimentosHorizontais = [];
+            
+            unidadesDB.forEach(u => {
+                if (u.empreendimento && !empreendimentosTipoMap[u.empreendimento]) {
+                    // Mapeia o empreendimento pelo seu tipo (Verticais ou Horizontais)
+                    const tipo = u.tipo_de_empreendimento || 'Vertical';
+                    empreendimentosTipoMap[u.empreendimento] = tipo.trim();
+                }
+            });
+
+            // Separa nas listas Verticais e Horizontais e garante a unicidade
+            for (const nome in empreendimentosTipoMap) {
+                const tipo = empreendimentosTipoMap[nome].toLowerCase();
+                if (tipo.includes('vertical')) {
+                    empreendimentosVerticais.push(nome);
+                } else if (tipo.includes('horizontal')) {
+                    empreendimentosHorizontais.push(nome);
+                }
+            }
+            
+            empreendimentosVerticais.sort((a, b) => a.localeCompare(b));
+            empreendimentosHorizontais.sort((a, b) => a.localeCompare(b));
+            
+            // 2. Popular a Home View
+            popularEmpreendimentosHome();
+        }
+        
+        // NOVO: Função para renderizar um card de empreendimento
+        function renderEmpreendimentoCard(empreendimento, container) {
+            const imagemData = imagensDB.find(i => i.empreendimento === empreendimento);
+            const imageUrl = imagemData ? imagemData.imagemUrl : 'https://placehold.co/300x180/E0E0E0/333333?text=Imagem+N/D';
+            
+            const card = document.createElement('div');
+            card.className = 'empreendimento-card';
+            card.dataset.empreendimento = empreendimento;
+            
+            card.innerHTML = `
+                <img src="${imageUrl}" alt="Imagem do Empreendimento ${empreendimento}" onerror="this.onerror=null;this.src='https://placehold.co/300x180/E0E0E0/333333?text=Imagem+N/D'">
+                <h3>${empreendimento}</h3>
+            `;
+            
+            card.addEventListener('click', () => selectEmpreendimentoHome(empreendimento));
+            container.appendChild(card);
+        }
+        
+        function popularEmpreendimentosHome() {
+            empreendimentosVerticaisContainer.innerHTML = '';
+            empreendimentosHorizontaisContainer.innerHTML = '';
+            
+            if (empreendimentosVerticais.length === 0 && empreendimentosHorizontais.length === 0) {
+                const msg = '<p class="loading-home" style="color: var(--primary-red);">Nenhum empreendimento encontrado ou dados de unidade indisponíveis.</p>';
+                empreendimentosVerticaisContainer.innerHTML = msg; 
+                return;
+            }
+
+            if (empreendimentosVerticais.length > 0) {
+                empreendimentosVerticais.forEach(empreendimento => {
+                    renderEmpreendimentoCard(empreendimento, empreendimentosVerticaisContainer);
+                });
+            } else {
+                 empreendimentosVerticaisContainer.innerHTML = '<p style="color: #666; margin-left: 10px;">Nenhum empreendimento Vertical disponível.</p>';
+            }
+
+            if (empreendimentosHorizontais.length > 0) {
+                 empreendimentosHorizontais.forEach(empreendimento => {
+                    renderEmpreendimentoCard(empreendimento, empreendimentosHorizontaisContainer);
+                });
+            } else {
+                 empreendimentosHorizontaisContainer.innerHTML = '<p style="color: #666; margin-left: 10px;">Nenhum empreendimento Horizontal disponível.</p>';
+            }
+        }
+        
+        function selectEmpreendimentoHome(empreendimento) {
+            empreendimentoSelecionadoNome = empreendimento;
+            
+            // NOVO: Define o tipo do empreendimento selecionado
+            const tipo = empreendimentosTipoMap[empreendimento] || 'Vertical';
+            tipoEmpreendimentoAtual = tipo.toLowerCase().trim(); 
+            
+            homeView.style.display = 'none';
+            appView.style.display = 'block';
+            
+            empreendimentoDisplay.textContent = empreendimento;
+            
+            inicializarAppView(); 
+        }
+
+        /**
+         * NOVO: Oculta/Exibe campos específicos da Seção 1 quando o empreendimento é Horizontal.
+         */
+        function toggleHorizontalFields(isHorizontal) {
+            horizontalHideFields.forEach(field => {
+                // Use flex ou block para restaurar o layout padrão de grid se não for horizontal
+                field.style.display = isHorizontal ? 'none' : 'flex'; 
+            });
+        }
+        
+        function resetTableHeaders(isHorizontal) {
+             // 1. ATUALIZAÇÃO DOS CABEÇALHOS DA TABELA PADRÃO (SEÇÃO 2)
+            if (dadosTabelaHeader) {
+                if (isHorizontal) {
+                    // Horizontal (Remove Valor Total da Série e a coluna extra de %)
+                    dadosTabelaHeader.innerHTML = `
+                        <th style="width: 15%;">Série</th>
+                        <th>Nº Parcelas</th>
+                        <th>Periodicidade</th>
+                        <th>Data de Início</th>
+                        <th>Data Fim</th>
+                        <th>Valor da Parcela (R$)</th>
+                        <th style="width: 7%;">%</th>
+                    `;
+
+                } else {
+                    // Vertical (Restaura o padrão com a coluna Valor Total da Série)
+                    dadosTabelaHeader.innerHTML = `
+                        <th style="width: 15%;">Série</th>
+                        <th>Nº Parcelas</th>
+                        <th>Periodicidade</th>
+                        <th>Data de Início</th>
+                        <th>Data Fim</th>
+                        <th>Valor da Parcela (R$)</th>
+                        <th>Valor Total da Série</th>
+                        <th style="width: 7%;">%</th>
+                    `;
+                }
+            }
+
+            // 2. ATUALIZAÇÃO DOS CABEÇALHOS DA TABELA DE PROPOSTA (SEÇÃO 3)
+            if (dadosPropostaHeader) {
+                // Remove a classe condicional anterior (se existir)
+                dadosPropostaContainer.classList.remove('horizontal-proposta');
+
+                if (isHorizontal) {
+                    // Horizontal (Remove Valor Total da Série e a coluna % Nominal)
+                    dadosPropostaContainer.classList.add('horizontal-proposta'); // Adiciona classe para estilização de coluna 3
+
+                    dadosPropostaHeader.innerHTML = `
+                        <th style="width: 15%;">Série</th>
+                        <th>Nº Parcelas</th>
+                        <th>% Desejado</th> <!-- MANTIDO: Coluna 3 para Horizontal -->
+                        <th>Periodicidade</th>
+                        <th>Data de Início</th>
+                        <th>Data Fim</th>
+                        <th>Valor da Parcela (R$)</th>
+                        <!-- REMOVIDO: <th style="width: 7%;">%</th> -->
+                        <th class="remove-col">Remover</th>
+                    `;
+
+                } else {
+                    // Vertical (REMOVIDO: Coluna 3: % Nominal (do VGV Desejado))
+                    // MANTIDO: Coluna Valor Total da Série
+                    dadosPropostaHeader.innerHTML = `
+                        <th style="width: 15%;">Série</th>
+                        <th>Nº Parcelas</th>
+                        <th>Periodicidade</th>
+                        <th>Data de Início</th>
+                        <th>Data Fim</th>
+                        <th>Valor da Parcela (R$)</th>
+                        <th>Valor Total da Série</th>
+                        <th style="width: 7%;">%</th>
+                        <th class="remove-col">Remover</th>
+                    `;
+                }
+            }
+        }
+        
+        function inicializarAppView() {
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+
+            // 1. Ocultar/Exibir campos da Seção 1 e VGV Controls
+            toggleHorizontalFields(isHorizontal);
+            if (priceAlertEl) priceAlertEl.style.display = isHorizontal ? 'list-item' : 'none';
+            if (vgvControls) vgvControls.style.display = isHorizontal ? 'grid' : 'none';
+            // SOLICITADO: Oculta VALOR DA PROPOSTA se Horizontal
+            if (valorPropostaCampo) valorPropostaCampo.style.display = isHorizontal ? 'none' : 'flex';
+
+
+            updateRefDate(); 
+            
+            const empreendimentoNome = empreendimentoSelecionadoNome;
+
+            unidadeSelect.innerHTML = '';
+            clearUnitData(); 
+            
+            // 2. Define a taxa VPL inicial
+            if (isHorizontal) {
+                taxaVPLInput.value = '0,69%';
+            } else {
+                taxaVPLInput.value = '0,80%';
+            }
+
+            // Garante que os campos de cliente/venda estejam vazios ao trocar de unidade
+            clienteInput.value = '';
+            corretorInput.value = '';
+            gerenteInput.value = '';
+            imobiliariaInput.value = '';
+
+            const unidadesFiltradas = unidadesDB
+                .filter(u => 
+                    u.empreendimento === empreendimentoNome && 
+                    u.status_da_unidade.toLowerCase().includes('disponível') 
+                )
+                .sort((a, b) => a.unidade.localeCompare(b.unidade)); 
+                
+            unidadeSelect.innerHTML = '<option value="">Selecione a Unidade</option>';
+            unidadesFiltradas.forEach(u => {
+                const valorFormatado = formatadorBRL.format(parseValue(u.valor_de_tabela));
+                const displayText = `${u.unidade} - ${valorFormatado}`;
+                
+                const option = document.createElement('option');
+                option.value = u.unidade; 
+                option.textContent = displayText; 
+                unidadeSelect.appendChild(option);
+            });
+            unidadeSelect.disabled = unidadesFiltradas.length === 0;
+
+            if (unidadesFiltradas.length > 0) {
+                unidadeSelect.value = unidadesFiltradas[0].unidade; 
+            }
+            
+            // Define o MÊS DE ENTREGA do empreendimento
+            const empreendimentoData = unidadesDB.find(u => u.empreendimento === empreendimentoNome);
+            if (empreendimentoData && empreendimentoData.mes_de_entrega) {
+                mesEntregaDisplay.textContent = empreendimentoData.mes_de_entrega;
+            } else {
+                 mesEntregaDisplay.textContent = '-';
+            }
+            
+            // 3. Lógica para seleção da Condição Padrão
+            if (isHorizontal) {
+                condicaoPadraoSelectContainer.style.display = 'flex'; // Exibe o seletor
+
+                const conditions = fluxoDB
+                    .filter(f => f.empreendimento === empreendimentoNome)
+                    .map(f => f.nome_da_condicao)
+                    .filter((value, index, self) => self.indexOf(value) === index) // Filtra únicos
+                    .sort((a, b) => a.localeCompare(b));
+                    
+                condicaoPadraoSelect.innerHTML = conditions.map(c => 
+                    `<option value="${c}">${c}</option>`
+                ).join('');
+                
+                // NOVO: Adiciona/Remove o listener corretamente
+                condicaoPadraoSelect.removeEventListener('change', popularTabelas); 
+                condicaoPadraoSelect.addEventListener('change', popularTabelas);
+                
+            } else {
+                condicaoPadraoSelectContainer.style.display = 'none'; 
+                condicaoPadraoSelect.removeEventListener('change', popularTabelas); 
+            }
+
+            // 4. Resetar Headers (precisa ser antes de chamar selectUnit)
+            resetTableHeaders(isHorizontal);
+            
+            // O selectUnit chama popularTabelas, que usa a condição/fluxo selecionado
+            selectUnit(); 
+        }
+
+
+        function selectUnit() { 
+            const unidadeNome = unidadeSelect.value;
+            const empreendimentoNome = empreendimentoSelecionadoNome; 
+
+            unidadeSelecionada = unidadesDB.find(u => 
+                u.unidade === unidadeNome && 
+                u.empreendimento === empreendimentoNome
+            );
+
+            if (!unidadeSelecionada || !unidadeNome) {
+                clearUnitData();
+                return;
+            }
+
+            // Campos que podem ser ocultos em Horizontal, mas precisam ser atualizados se Visíveis
+            if (vagaGaragemInput) vagaGaragemInput.value = unidadeSelecionada.vaga_de_garagem || '';
+            if (escaninhoInput) escaninhoInput.value = unidadeSelecionada.escaninho || '';
+            if (areaEscInput) areaEscInput.value = (unidadeSelecionada.area_escaninho ? String(unidadeSelecionada.area_escaninho) : '0,00').replace('.', ',');
+            
+            // 1. ATUALIZA VALORES BASE
+            areaTotalAtual = parseValue(unidadeSelecionada.area_total);
+            areaUnidadeInput.value = (unidadeSelecionada.area_total ? String(unidadeSelecionada.area_total) : '0,00').replace('.', ',');
+            
+            valorTabelaAtual = parseValue(unidadeSelecionada.valor_de_tabela);
+            valorTabelaEl.textContent = formatadorBRL.format(valorTabelaAtual);
+            
+            if (mesEntregaDisplay) {
+                mesEntregaDisplay.textContent = unidadeSelecionada.mes_de_entrega || '-';
+            }
+            
+            // NOVO: Calcula e salva o M² Desejado Original
+            if (areaTotalAtual > 0) {
+                 m2DesejadoOriginal = valorTabelaAtual / areaTotalAtual;
+            } else {
+                 m2DesejadoOriginal = 0;
+            }
+
+            // Calcula e exibe os meses até a entrega (chamado aqui e no updateRefDate)
+            parseMesEntregaOffset();
+            
+            // 2. ATUALIZA CONTROLES VGV (Se Horizontal)
+            if (tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal')) {
+                // Ao mudar a unidade, inicializa o input M2 com o valor da tabela
+                m2DesejadoInput.value = m2DesejadoOriginal.toFixed(2).replace('.', ',');
+                formatM2Input(m2DesejadoInput);
+                updateVGVControls();
+            }
+
+            popularTabelas();
+        }
+        
+        // NOVO: Função para calcular e atualizar VGV Desejado
+        function updateVGVControls() {
+            if (!unidadeSelecionada || areaTotalAtual === 0) {
+                vgvControls.style.display = 'none';
+                return;
+            }
+            
+            vgvControls.style.display = 'grid';
+            areaTotalVGVDisplay.textContent = areaUnidadeInput.value;
+            
+            // Inicializa m2 desejado se estiver vazio (Valor de Tabela / Área Total)
+            let m2DesejadoValor = parseValue(m2DesejadoInput.value);
+            
+            if (m2DesejadoValor === 0 || m2DesejadoInput.value.length === 0) {
+                 // Usa o valor original (calculado em selectUnit)
+                 m2DesejadoValor = m2DesejadoOriginal;
+                 m2DesejadoInput.value = m2DesejadoValor.toFixed(2).replace('.', ',');
+                 formatM2Input(m2DesejadoInput); 
+            }
+            
+            // Calcula VGV Desejado
+            vgvDesejado = m2DesejadoValor * areaTotalAtual;
+            vgvDesejadoDisplay.textContent = formatadorBRL.format(vgvDesejado);
+            
+            // Recalcula as séries baseadas no novo VGV (só se já houver séries)
+            if (dadosPropostaContainer.querySelector('.serie-pagamento')) {
+                 popularTabelas(true); // Chamada de atualização (forceUpdate = true)
+            }
+        }
+        
+        // NOVO: Listener para o input de m² Desejado
+        function handleM2DesejadoChange() {
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            if (!isHorizontal || !unidadeSelecionada) return;
+
+            // Formata a entrada do usuário
+            formatM2Input(m2DesejadoInput);
+            
+            // Recalcula e atualiza o VGV e as séries
+            updateVGVControls();
+        }
+
+
+        /**
+         * Popula as tabelas (Seção 2 e 3)
+         * @param {boolean} forceUpdate Se true, apenas recalcula os valores da Seção 3 (usado após mudar VGV ou Taxa)
+         */
+        function popularTabelas(forceUpdate = false) {
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            
+            // Para Verticais ou ForceUpdate=false (reset/primeira carga)
+            if (!forceUpdate) {
+                dadosTabelaContainer.innerHTML = '';
+                dadosPropostaContainer.innerHTML = '';
+                serieAdicionalCounter = 0;
+            }
+            
+            if (valorTabelaAtual === 0 || !empreendimentoSelecionadoNome) {
+                return; 
+            }
+
+            updateRefDate(); 
+
+            const empreendimentoNome = empreendimentoSelecionadoNome;
+            const selectedCondition = isHorizontal ? condicaoPadraoSelect.value : null;
+
+            let seriesDoEmpreendimento = fluxoDB.filter(
+                serie => serie.empreendimento === empreendimentoNome
+            );
+            
+            // FILTRA PELA CONDIÇÃO SELECIONADA
+            if (isHorizontal && selectedCondition) {
+                seriesDoEmpreendimento = seriesDoEmpreendimento.filter(
+                    serie => serie.nome_da_condicao === selectedCondition
+                );
+            }
+            
+            const monthlyRateDecimal = getTaxaVPL();
+
+            seriesDoEmpreendimento.forEach((serie) => {
+                // Base PV (Valor Presente Nominal)
+                const percentualDecimal = serie.percentual / 100;
+                // Vertical: PV Nominal é base Valor Tabela. Horizontal: PV Nominal é base VGV Desejado.
+                const baseValue = isHorizontal ? vgvDesejado : valorTabelaAtual;
+                const nominalPV = baseValue * percentualDecimal; 
+                
+                let valorParcela; 
+
+                // NOVO: Cálculo PRICE Condicional (Ato não aplica juros)
+                const isPriceSeries = isHorizontal && serie.parcelas > 0 && serie.id !== 'ato';
+                
+                if (isPriceSeries && serie.id !== 'ato') {
+                    const periodicRate = getPeriodicRate(monthlyRateDecimal, serie.periodicidade);
+
+                    if (periodicRate > 0) {
+                        valorParcela = calculatePMT(periodicRate, serie.parcelas, nominalPV);
+                    } else {
+                        valorParcela = nominalPV / serie.parcelas;
+                    }
+                } else {
+                    // Vertical ou Horizontal/Série Ato (Nominal Calculation)
+                    valorParcela = serie.parcelas > 0 ? nominalPV / serie.parcelas : 0;
+                }
+                
+                // Valor Total (Valor Futuro ou Nominal)
+                const valorTotalSerieDisplay = valorParcela * serie.parcelas;
+                
+                // 1. Tabela Padrão (só precisa ser populada na primeira carga ou ao mudar de condição/unidade)
+                if (!forceUpdate) {
+                     const serieTabelaEl = createSerieElement(serie, valorParcela, false, nominalPV);
+                     dadosTabelaContainer.appendChild(serieTabelaEl);
+                     updateSerieDates(serieTabelaEl); 
+                }
+
+                // 2. Proposta (Sempre atualiza)
+                let seriePropostaEl = dadosPropostaContainer.querySelector(`[data-serie-id="${serie.id}"]`);
+                
+                if (forceUpdate && seriePropostaEl) {
+                     // Apenas atualiza o valor da parcela/total e o nominalPV
+                     const idSuffix = `-proposta-${serie.id}`;
+                     const valorParcelaInput = document.getElementById(`valor-parcela${idSuffix}`);
+                     const totalEl = document.getElementById(`valor-total${idSuffix}`); // Mantido para cálculo
+                     
+                     // NOVO: Pega o input de percentual nominal se for Horizontal
+                     const percentualInput = isHorizontal 
+                         ? document.getElementById(`percentual-nominal-input-proposta-${serie.id}`) 
+                         : null;
+                     
+                     // Se for série padrão Horizontal, recalcula o nominalPV
+                     if (isHorizontal && serie.id !== 'financiamento') {
+                         
+                         // 1. Garante que o % Nominal (editado pelo usuário) está lá
+                         let userNominalPV;
+                         if (percentualInput) {
+                            const userPercentual = parseValue(percentualInput.value) || 0;
+                            userNominalPV = vgvDesejado * (userPercentual / 100);
+                         } else {
+                             // Para séries que não tem o input % (adicionais), usa o PV original (que deve ser 0)
+                             userNominalPV = nominalPV;
+                         }
+                         
+                         // 2. Recalcula o PMT com base no novo userNominalPV
+                         let novoPMT;
+                         const numParcelas = parseInt(document.getElementById(`parcelas${idSuffix}`).value) || 0;
+                         const periodicidade = parseInt(document.getElementById(`periodicidade${idSuffix}`).value) || 1;
+                         
+                         if (isPriceSeries && serie.id !== 'ato') {
+                             const periodicRate = getPeriodicRate(monthlyRateDecimal, periodicidade);
+                             
+                             if (periodicRate > 0) {
+                                 novoPMT = calculatePMT(periodicRate, numParcelas, userNominalPV);
+                             } else {
+                                 novoPMT = userNominalPV / numParcelas;
+                             }
+                         } else {
+                              // Ato ou Vertical
+                              novoPMT = numParcelas > 0 ? userNominalPV / numParcelas : 0;
+                         }
+                         
+                         // 3. Atualiza o elemento de data-nominal-pv (importante para price)
+                         seriePropostaEl.dataset.nominalPv = userNominalPV.toFixed(2);
+                         
+                         // 4. Atualiza os campos de Parcelas/Total
+                         if(valorParcelaInput) {
+                            valorParcelaInput.value = novoPMT.toFixed(2).replace('.', ',');
+                            formatCurrencyInput(valorParcelaInput);
+                         }
+                         if(totalEl) totalEl.textContent = formatadorBRL.format(novoPMT * numParcelas);
+                         
+                     } else if (serie.id === 'financiamento') {
+                          // Financiamento: Não faz nada com PV, apenas recalcula total (se parcela alterou - não deveria)
+                     }
+                     
+                     // Para séries adicionais, os valores são editados manualmente, o forceUpdate não altera
+                     
+                } else if (!seriePropostaEl) {
+                    // Primeira carga
+                    const defaultStartDateStr = getPaymentDateISO(serie.mesInicio);
+                    // IMPORTANTE: isAdditional=false na primeira carga para séries padrão
+                    seriePropostaEl = createSerieElement(serie, valorParcela, true, nominalPV, false, defaultStartDateStr); 
+                    dadosPropostaContainer.appendChild(seriePropostaEl);
+                    addPropostaListeners(seriePropostaEl);
+                }
+                
+                // Atualiza datas (apenas se for primeira carga)
+                if (!forceUpdate || !seriePropostaEl) {
+                    updateSerieDates(seriePropostaEl); 
+                }
+            });
+            
+            // Se for forçar update, garantir que as séries adicionais/vista existentes permaneçam e sejam atualizadas
+            if (forceUpdate) {
+                const existingAdditionalSeries = Array.from(dadosPropostaContainer.querySelectorAll('.serie-pagamento')).filter(el => 
+                    el.dataset.serieId.startsWith('adicional_') || el.dataset.serieId === 'valor_a_vista'
+                );
+                existingAdditionalSeries.forEach(serieEl => {
+                    recalculatePriceSeriesValue(serieEl); // Recalcula (em teoria será nominal, mas útil se PRICE mudar)
+                    updateSerieDates(serieEl);
+                });
+            }
+
+            handlePropostaChange();
+        }
+
+        /**
+         * Cria o elemento <tr> para uma série de pagamento.
+         */
+        function createSerieElement(serie, valorParcela, isProposta, nominalPV, isAdditional = false, defaultStartDateStr = null) {
+            // ** FIX: Inicialização de serieEl e variáveis de controle **
+            const serieEl = document.createElement('tr');
+            const seriesId = serie.id;
+            // ALTERAÇÃO CRUCIAL: O botão "Remover" AGORA é gerado para TODAS as séries na proposta.
+            const canRemove = isProposta; 
+
+            serieEl.className = 'serie-pagamento'; 
+            serieEl.dataset.serieId = seriesId; 
+            // ** FIM FIX **
+            
+            const idSuffix = isProposta ? `-proposta-${seriesId}` : `-${seriesId}`;
+            const title = serie.nome;
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            
+            // Valor Total para Display (será omitido na UI se Horizontal/Proposta)
+            const valorTotalSerieDisplay = valorParcela * serie.parcelas;
+            
+            const valorFormatado = formatadorBRL.format(valorParcela).replace(/\s/g, '').replace('R$', '');
+            
+            // Se for Proposta Horizontal e for série PRICE (não Ato, não adicional, não vista), o valor da parcela é readonly (PMT)
+            const isPriceSeries = isHorizontal && seriesId !== 'ato' && seriesId !== 'financiamento' && !seriesId.startsWith('adicional_') && seriesId !== 'valor_a_vista';
+            
+            const valorParcelaHTML = isProposta 
+                ? `<input type="text" class="proposta-input" id="valor-parcela${idSuffix}" value="${valorFormatado}" ${isPriceSeries ? 'readonly' : ''} style="${isPriceSeries ? 'background-color: #f0f3f6; color: #666; cursor: default;' : ''}">`
+                : `<p id="valor-parcela${idSuffix}">${formatadorBRL.format(valorParcela)}</p>`;
+            
+            const valorTotalHTML = `<p id="valor-total${idSuffix}">${formatadorBRL.format(valorTotalSerieDisplay)}</p>`;
+            
+            let dataInicioHTML;
+            
+            if (isProposta) {
+                 dataInicioHTML = `
+                    <input type="date" class="proposta-input data-inicio-date" id="data-inicio-date${idSuffix}" 
+                           value="${defaultStartDateStr}">
+                    `;
+
+            } else {
+                 dataInicioHTML = `<p id="data-inicio${idSuffix}"></p>`;
+            }
+
+            // --- Montagem das Células (Colunas) ---
+            
+            const cells = [];
+            
+            // Col 1: Série
+            const celulaSerie = isProposta 
+                ? `<td><input type="text" class="serie-nome-proposta" value="${title}"></td>`
+                : `<td><p>${title}</p></td>`;
+            cells.push(celulaSerie); 
+            
+            // Col 2: Nº Parcelas
+            cells.push(`<td><input type="number" class="proposta-input" id="parcelas${idSuffix}" value="${serie.parcelas}" ${!isProposta ? 'readonly' : ''}></td>`);
+            
+            // Col 3: % Desejado / % Nominal (Horizontal S3: % Desejado Editável; Vertical S3: Omitido)
+            if (isProposta && isHorizontal) {
+                const isNominalPercentEditable = !seriesId.startsWith('adicional_') && seriesId !== 'valor_a_vista' && seriesId !== 'financiamento';
+
+                if (isNominalPercentEditable) {
+                     const nominalPercent = serie.percentual.toFixed(2).replace('.', ',');
+                     cells.push(`
+                        <td>
+                            <input type="text" class="proposta-input percentual-input" 
+                                id="percentual-nominal-input${idSuffix}" 
+                                value="${nominalPercent}%">
+                        </td>
+                     `);
+                } else {
+                     // Adicionais/Vista/Financiamento: apenas display
+                     cells.push(`
+                        <td>
+                            <p id="percentual-nominal-display${idSuffix}">${serie.percentual.toFixed(2).replace('.', ',')}%</p>
+                        </td>
+                     `);
+                }
+            } else if (!isProposta && isHorizontal) {
+                // Horizontal - PADRÃO (Col. 3: REMOVIDA)
+                // Não adiciona a célula
+            } else if (!isProposta && !isHorizontal) {
+                 // Vertical - PADRÃO (Col. 3: REMOVIDA)
+                 // Não adiciona a célula
+            } else if (isProposta && !isHorizontal) {
+                // Vertical - PROPOSTA (Col. 3: REMOVIDA, conforme solicitado)
+                // Não adiciona a célula
+            }
+            
+            // Col 4/3: Periodicidade
+            cells.push(`
+                <td>
+                    <select class="proposta-input" id="periodicidade${idSuffix}" ${!isProposta ? 'disabled' : ''}>
+                        <option value="1" ${serie.periodicidade === 1 ? 'selected' : ''}>Mensal</option>
+                        <option value="6" ${serie.periodicidade === 6 ? 'selected' : ''}>Semestral</option>
+                        <option value="12" ${serie.periodicidade === 12 ? 'selected' : ''}>Anual</option>
+                    </select>
+                </td>
+            `);
+
+            // Col 5/4: Data de Início
+            cells.push(`<td>${dataInicioHTML}</td>`);
+            
+            // Col 6/5: Data Fim
+            cells.push(`
+                <td id="data-fim-cell${idSuffix}">
+                    <!-- Aviso de Data Invalida posicionado aqui -->
+                    ${isProposta ? `<div id="alerta-fluxo${idSuffix}" class="alerta-fluxo">
+                        Data maior que a data de entrega do empreendimento, favor rever o fluxo.
+                    </div>` : ''}
+                    <p id="data-fim${idSuffix}"></p>
+                    ${!isProposta ? `<input type="hidden" id="mesInicio${idSuffix}" value="${serie.mesInicio}">` : ''}
+                </td>
+            `);
+            
+            // Col 7/6: Valor da Parcela (R$)
+            cells.push(`<td>${valorParcelaHTML}</td>`);
+            
+            // Col 8/7: Valor Total da Série (ONLY FOR VERTICAL)
+            const showValorTotal = !isHorizontal; // Only show if Vertical
+            if (showValorTotal) {
+                 cells.push(`<td>${valorTotalHTML}</td>`);
+            }
+
+            // Col 9/8: % Total (Última Coluna na Tabela Padrão)
+            // Vertical S2/S3 (Nominal/Total) OU Horizontal S2 (Nominal/Tabela)
+            const isLastPercentColumn = (!isProposta && (isHorizontal || !isHorizontal)) || (isProposta && !isHorizontal);
+            
+            if (isLastPercentColumn) {
+                 // Cálculo do percentual nominal na tabela padrão (S2)
+                 let finalPercentual = nominalPV > 0 && valorTabelaAtual > 0 ? (nominalPV / valorTabelaAtual * 100).toFixed(2) : '0.00';
+                 
+                 if (isProposta) {
+                      // Vertical Proposta (S3): Usa o percentual do Valor da Proposta
+                      const totalProposta = parseValue(valorPropostaEl.textContent);
+                      finalPercentual = (valorTotalSerieDisplay / totalProposta * 100) || 0;
+                      finalPercentual = finalPercentual.toFixed(2);
+                 }
+                 
+                 // Para Horizontal S3, esta coluna NÃO deve ser incluída (requerido pelo usuário)
+                 if (!isHorizontal || !isProposta) {
+                     cells.push(`<td class="percentual" id="percentual-total${idSuffix}">${finalPercentual}%</td>`);
+                 }
+            }
+            
+            // Col 10/9: Remover (ONLY FOR PROPOSTA)
+            if (isProposta) {
+                // ALTERAÇÃO CRUCIAL: canRemove é sempre true para isProposta
+                cells.push(`<td class="remove-col">${canRemove ? `<button class="remove-serie-btn" title="Remover Série">X</button>` : ''}</td>`);
+            }
+
+
+            // Final HTML construction
+            serieEl.dataset.nominalPv = nominalPV.toFixed(2);
+            serieEl.innerHTML = cells.join('');
+            
+            return serieEl;
+        }
+
+        /**
+         * Recalcula o valor da parcela e o total da série usando a Tabela PRICE.
+         * Apenas para empreendimentos HORIZONTAIS e séries padrão (não adicionais/vista, e não Ato).
+         */
+        function recalculatePriceSeriesValue(serieEl) {
+            if (!tipoEmpreendimentoAtual || !tipoEmpreendimentoAtual.includes('horizontal')) return;
+
+            const id = serieEl.dataset.serieId;
+            // Séries PRICE: Padrão, não Ato, não financiamento, não adicional/vista
+            const isPriceSeries = id !== 'ato' && id !== 'financiamento' && !id.startsWith('adicional_') && id !== 'valor_a_vista';
+
+            const idSuffix = `-proposta-${id}`;
+            const parcelasInput = document.getElementById(`parcelas${idSuffix}`);
+            const periodicidadeSelect = document.getElementById(`periodicidade${idSuffix}`);
+            const valorParcelaInput = document.getElementById(`valor-parcela${idSuffix}`);
+            const totalEl = document.getElementById(`valor-total${idSuffix}`); // Mantido para cálculo
+            
+            // INPUT PERCENTUAL NOMINAL
+            const percentualInput = document.getElementById(`percentual-nominal-input${idSuffix}`);
+
+            const numParcelas = parseInt(parcelasInput.value) || 0;
+            const periodicidade = parseInt(periodicidadeSelect.value) || 1;
+            const monthlyRateDecimal = getTaxaVPL(); 
+
+            let userNominalPV = 0;
+            
+            if (percentualInput) {
+                // Pega o percentual editado pelo usuário (Séries Ato, Mensais, Balão)
+                const userPercentual = parseValue(percentualInput.value) || 0;
+                userNominalPV = vgvDesejado * (userPercentual / 100);
+            } else {
+                 // Para Adicionais e Financiamento, usa o PV interno (que é 0 para Adicionais)
+                 userNominalPV = parseFloat(serieEl.dataset.nominalPv) || 0;
+            }
+
+            if (numParcelas <= 0 || userNominalPV <= 0) {
+                if(valorParcelaInput) {
+                     valorParcelaInput.value = '0,00';
+                     if(valorParcelaInput.readOnly === false) formatCurrencyInput(valorParcelaInput); 
+                }
+                if(totalEl) totalEl.textContent = formatadorBRL.format(0);
+                return;
+            }
+
+            let pmt;
+            if (isPriceSeries) {
+                // Calcula PMT com juros (PRICE)
+                const periodicRate = getPeriodicRate(monthlyRateDecimal, periodicidade);
+                
+                if (periodicRate > 0) {
+                    pmt = calculatePMT(periodicRate, numParcelas, userNominalPV);
+                } else {
+                    pmt = userNominalPV / numParcelas;
+                }
+            } else {
+                // Ato, Financiamento, Adicional (Nominal)
+                pmt = userNominalPV / numParcelas;
+            }
+            
+            // Novo Valor Total (Valor Futuro ou Nominal)
+            const novoValorTotalSerie = pmt * numParcelas;
+            
+            // Atualiza o dataset PV (se o PV foi recalculado, ou seja, se o % Nominal mudou)
+            serieEl.dataset.nominalPv = userNominalPV.toFixed(2);
+            
+            // Atualiza os inputs e displays
+            if(valorParcelaInput) {
+                valorParcelaInput.value = pmt.toFixed(2).replace('.', ',');
+                formatCurrencyInput(valorParcelaInput); 
+            }
+            // Atualiza o total (mesmo que oculto na UI Horizontal)
+            if(totalEl) totalEl.textContent = formatadorBRL.format(novoValorTotalSerie);
+        }
+
+        function handlePropostaChange() {
+            const total = calcularValorProposta();
+            updateAllSerieTotals(total);
+            updatePropostaPercentuais(total);
+            updateValidadores();
+        }
+        
+        /**
+         * Calcula o valor total da proposta (Soma dos Valores Futuros se Horizontal, ou Nominal se Vertical).
+         */
+        function calcularValorProposta() {
+            let totalProposta = 0;
+            const seriesProposta = dadosPropostaContainer.querySelectorAll('.serie-pagamento');
+            seriesProposta.forEach(serieEl => {
+                const id = serieEl.dataset.serieId;
+                const parcelasInput = document.getElementById(`parcelas-proposta-${id}`);
+                const valorInput = document.getElementById(`valor-parcela-proposta-${id}`);
+
+                const numParcelas = parseInt(parcelasInput.value) || 0;
+                const valorParcela = parseValue(valorInput.value) || 0;
+                
+                totalProposta += numParcelas * valorParcela;
+            });
+            valorPropostaEl.textContent = formatadorBRL.format(totalProposta);
+            return totalProposta;
+        }
+        
+        function updateAllSerieTotals(totalProposta) {
+            const seriesProposta = dadosPropostaContainer.querySelectorAll('.serie-pagamento');
+            seriesProposta.forEach(serieEl => {
+                const id = serieEl.dataset.serieId;
+                const parcelasInput = document.getElementById(`parcelas-proposta-${id}`);
+                const valorInput = document.getElementById(`valor-parcela-proposta-${id}`);
+                const totalEl = document.getElementById(`valor-total-proposta-${id}`);
+                
+                if(parcelasInput && valorInput && totalEl) {
+                    const numParcelas = parseInt(parcelasInput.value) || 0;
+                    const valorParcela = parseValue(valorInput.value) || 0;
+                    const totalSerie = numParcelas * valorParcela;
+                    totalEl.textContent = formatadorBRL.format(totalSerie);
+                }
+            });
+        }
+
+        function updatePropostaPercentuais(totalProposta) {
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            
+            // Se for Horizontal, não há coluna de percentual na proposta (requerido pelo usuário)
+            if (isHorizontal) return;
+
+            // Se o total for zero (o que não deve acontecer se a proposta for válida), evita divisão por zero.
+            if (totalProposta === 0) {
+                 const percentualEls = document.querySelectorAll('#dados-proposta [id^="percentual-total"]');
+                 percentualEls.forEach(el => el.textContent = '0.00%');
+                 return;
+            }
+            
+            const seriesProposta = dadosPropostaContainer.querySelectorAll('.serie-pagamento');
+            seriesProposta.forEach(serieEl => {
+                const id = serieEl.dataset.serieId;
+                const percentualEl = document.getElementById(`percentual-total-proposta-${id}`); 
+                
+                if (percentualEl) {
+                    // O total aqui é o Valor Futuro
+                    const totalEl = document.getElementById(`valor-total-proposta-${id}`);
+                    const totalSerie = parseValue(totalEl.textContent);
+                    const percentual = (totalSerie / totalProposta) * 100;
+                    percentualEl.textContent = `${percentual.toFixed(2)}%`;
+                }
+            });
+        }
+        
+        /**
+         * Retorna a data de pagamento da parcela N, mantendo o dia inicial (diaInput)
+         */
+        function getPaymentDateFromStart(startDate, numParcelas, periodicidade) {
+            const targetDate = new Date(startDate.getTime()); // Clona a data
+            
+            if (numParcelas <= 0) return null;
+            
+            const monthIncrement = (numParcelas - 1) * periodicidade;
+            
+            const initialDay = targetDate.getDate();
+            const initialMonth = targetDate.getMonth();
+
+            // Adiciona o incremento de meses
+            targetDate.setMonth(initialMonth + monthIncrement);
+
+            // Ajuste para garantir que o dia seja mantido (necessário se cair em dia 31, por exemplo)
+            if (targetDate.getDate() !== initialDay) {
+                targetDate.setDate(0); 
+            }
+            
+            return targetDate;
+        }
+
+        /**
+         * Atualiza Data Fim e validacoes da série.
+         */
+        function updateSerieDates(serieEl) {
+            const id = serieEl.dataset.serieId;
+            const isProposta = serieEl.closest('#dados-proposta') !== null;
+            const idSuffix = isProposta ? `-proposta-${id}` : `-${id}`;
+            
+            const parcelasEl = document.getElementById(`parcelas${idSuffix}`);
+            const periodicidadeEl = document.getElementById(`periodicidade${idSuffix}`);
+            
+            let mesFimOffset;
+            let dataFimDisplay;
+
+            const numParcelas = parseInt(parcelasEl.value) || 0;
+            const periodicidade = parseInt(periodicidadeEl.value) || 1;
+
+
+            if (isProposta) {
+                // USA O DIA EXATO DO INPUT DATE para calcular Data Fim
+                const dataInicioDateInput = document.getElementById(`data-inicio-date${idSuffix}`);
+                const dataInicioReal = getDateFromInput(dataInicioDateInput ? dataInicioDateInput.value : null);
+                
+                if (!dataInicioReal) {
+                    dataFimDisplay = 'Data Inválida';
+                    mesFimOffset = Infinity; // Não pode calcular se a data for inválida
+                } else {
+                    const dataFimReal = getPaymentDateFromStart(dataInicioReal, numParcelas, periodicidade);
+                    dataFimDisplay = dataFimReal ? dataFimReal.toLocaleDateString('pt-BR') : 'N/A';
+                    
+                    // Converte a data de FIM real para o offset de mês para a comparação (Mês N)
+                    // Usa a data de FIM baseada no dia de pagamento global para o offset para manter a coerência do fluxo
+                    const dataFimBase = dataFimReal ? new Date(dataFimReal.getFullYear(), dataFimReal.getMonth(), refDate.getDate()) : null;
+                    mesFimOffset = dataFimBase ? getMonthOffsetFromDate(dataFimBase) : Infinity;
+                }
+
+            } else {
+                // Tabela Padrão usa o mesInicio offset do DB e o dia global
+                const mesInicioEl = serieEl.querySelector(`#mesInicio${idSuffix}`);
+                const mesInicio = parseInt(mesInicioEl ? mesInicioEl.value : 1) || 1;
+                
+                const dataInicioEl = document.getElementById(`data-inicio${idSuffix}`);
+                if (dataInicioEl) {
+                    dataInicioEl.textContent = getPaymentDate(mesInicio);
+                }
+                
+                mesFimOffset = mesInicio + (numParcelas > 0 ? (numParcelas - 1) * periodicidade : 0);
+                dataFimDisplay = getPaymentDate(mesFimOffset);
+            }
+            
+            const dataFimEl = document.getElementById(`data-fim${idSuffix}`);
+            const dataFimCellEl = document.getElementById(`data-fim-cell${idSuffix}`); // Célula TD (para a classe)
+            const alertaEl = document.getElementById(`alerta-fluxo${idSuffix}`); // Elemento de alerta
+            
+            
+            if (dataFimEl && numParcelas > 0) {
+                dataFimEl.textContent = dataFimDisplay;
+
+                // --- LÓGICA DE VALIDAÇÃO ---
+                // Não valida se for Horizontal
+                const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+                
+                if (!isHorizontal && isProposta && id !== 'financiamento' && id !== 'valor_a_vista') {
+                    const mesEntregaOffset = parseMesEntregaOffset();
+                    
+                    if (mesEntregaOffset !== Infinity && mesFimOffset > mesEntregaOffset) {
+                        dataFimCellEl.classList.add('data-invalida'); 
+                        if (alertaEl) alertaEl.style.display = 'block';
+                    } else {
+                        dataFimCellEl.classList.remove('data-invalida');
+                        if (alertaEl) alertaEl.style.display = 'none';
+                    }
+                } else {
+                    // Remove validação para Financiamento, Valor à Vista e se for Horizontal
+                    dataFimCellEl.classList.remove('data-invalida');
+                    if (alertaEl) alertaEl.style.display = 'none';
+                }
+
+            } else if (dataFimEl) {
+                dataFimEl.textContent = 'N/A';
+                if (dataFimCellEl) dataFimCellEl.classList.remove('data-invalida');
+                if (alertaEl) alertaEl.style.display = 'none';
+            }
+        }
+
+
+        function addPropostaListeners(serieEl) {
+            if (!serieEl) return;
+            const inputs = serieEl.querySelectorAll('input.proposta-input, select.proposta-input');
+            
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            const seriesId = serieEl.dataset.serieId;
+            // Séries PRICE: Padrão, não Ato, não financiamento, não adicional/vista
+            const isPriceSeries = isHorizontal && seriesId !== 'ato' && seriesId !== 'financiamento' && !seriesId.startsWith('adicional_') && seriesId !== 'valor_a_vista';
+            
+            // Listener específico para o input type="date"
+            const dataInicioDateInput = serieEl.querySelector('.data-inicio-date');
+            if (dataInicioDateInput) {
+                dataInicioDateInput.addEventListener('change', () => {
+                    updateSerieDates(serieEl);
+                    debouncedHandlePropostaChange();
+                });
+            }
+
+            inputs.forEach(input => {
+                const inputId = input.id;
+                
+                if (inputId.includes('valor-parcela')) {
+                    input.addEventListener('keyup', () => formatCurrencyInput(input));
+                    input.addEventListener('blur', () => formatCurrencyInput(input));
+                }
+                
+                // Listener de change para recalcular PRICE (Nº Parcelas ou Periodicidade)
+                if (isPriceSeries) {
+                    if (inputId.includes('parcelas-proposta') || inputId.includes('periodicidade-proposta')) {
+                        input.addEventListener('change', () => {
+                            recalculatePriceSeriesValue(serieEl); // Recalcula PMT
+                            updateSerieDates(serieEl);
+                            debouncedHandlePropostaChange();
+                        });
+                    }
+                }
+                
+                // NOVO: Listener para alteração do Percentual Desejado (Horizontal - séries padrão)
+                if (isHorizontal && inputId.includes('percentual-nominal-input')) {
+                     input.addEventListener('keyup', () => formatPercentInput(input));
+                     input.addEventListener('change', () => {
+                         // Recalcula o PMT (se for série PRICE) ou o Nominal (se for ATO)
+                         recalculatePriceSeriesValue(serieEl); 
+                         debouncedHandlePropostaChange();
+                     });
+                }
+                
+                // Existing debounced handle for all inputs
+                input.addEventListener('input', debouncedHandlePropostaChange);
+                
+                // Listener para atualização de datas
+                if (inputId.includes('parcelas-proposta') || inputId.includes('periodicidade-proposta')) {
+                    input.addEventListener('change', () => updateSerieDates(serieEl)); 
+                }
+            });
+            
+            // O botão de remover agora é gerado para TODAS as séries na proposta
+            const removeBtn = serieEl.querySelector('.remove-serie-btn');
+            if(removeBtn){
+                removeBtn.addEventListener('click', () => {
+                    serieEl.remove();
+                    handlePropostaChange();
+                });
+            }
+        }
+
+        function adicionarNovaSerie() {
+            const currentSeriesCount = dadosPropostaContainer.querySelectorAll('.serie-pagamento').length;
+            
+            const isValorAVistaMode = dadosPropostaContainer.querySelector('[data-serie-id="valor_a_vista"]');
+            
+            if (isValorAVistaMode) {
+                showAlertMessage('Para adicionar séries, volte ao modo Padrão ou use o botão "Voltar ao Padrão".');
+                return;
+            } else if (currentSeriesCount >= 12) {
+                showAlertMessage('Limite de 12 séries de pagamentos atingido. Não é possível adicionar mais séries.');
+                return;
+            }
+            
+            serieAdicionalCounter++;
+            const novaSerie = {
+                id: `adicional_${serieAdicionalCounter}`, 
+                nome: `Série Adicional ${serieAdicionalCounter}`,
+                percentual: 0,
+                parcelas: 1,
+                periodicidade: 1,
+                mesInicio: 1 
+            };
+            
+            // Inicializa com a data da 1ª parcela (Mês 1)
+            const defaultStartDateStr = getPaymentDateISO(1);
+            
+            // Adicional Series são sempre Nominais (nominalPV = 0)
+            const nominalPV = 0; 
+
+            // Passamos isAdditional=true para garantir o botão de remover.
+            const serieEl = createSerieElement(novaSerie, 0, true, nominalPV, true, defaultStartDateStr);
+            dadosPropostaContainer.appendChild(serieEl);
+            addPropostaListeners(serieEl);
+            updateSerieDates(serieEl);
+        }
+
+        // --- FUNÇÕES DE SALVAR/CARREGAR ESTADO ---
+
+        function coletarEstadoProposta() {
+            const proposta = [];
+            const seriesProposta = dadosPropostaContainer.querySelectorAll('.serie-pagamento');
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            
+            seriesProposta.forEach(serieEl => {
+                const id = serieEl.dataset.serieId;
+                const idSuffix = `-proposta-${id}`;
+                
+                const parcelasInput = document.getElementById(`parcelas-proposta-${id}`);
+                const valorInput = document.getElementById(`valor-parcela-proposta-${id}`);
+                const periodicidadeSelect = document.getElementById(`periodicidade-proposta-${id}`);
+                const dataInicioDateInput = document.getElementById(`data-inicio-date-proposta-${id}`); // Input type="date"
+                const nomeInput = serieEl.querySelector('.serie-nome-proposta');
+                
+                // NOVO: Coleta o % nominal editado pelo usuário (se existir)
+                let percentualNominalDisplay = null;
+                if (isHorizontal) {
+                     const percentualInput = document.getElementById(`percentual-nominal-input-proposta-${id}`);
+                     percentualNominalDisplay = percentualInput ? percentualInput.value : null;
+                }
+
+
+                if(parcelasInput && valorInput && periodicidadeSelect && dataInicioDateInput) {
+                    proposta.push({
+                        id: id, 
+                        nome: nomeInput ? nomeInput.value : (serieEl.querySelector('p')?.textContent || id),
+                        parcelas: parseInt(parcelasInput.value) || 0,
+                        periodicidade: parseInt(periodicidadeSelect.value) || 1,
+                        dataInicio: dataInicioDateInput.value, // Salva o valor ISO (YYYY-MM-DD)
+                        valorParcelaDisplay: valorInput.value || '0,00',
+                        // Como agora todas as séries podem ser removidas, usamos uma flag mais clara para diferenciar as bases.
+                        isBaseSeries: !id.startsWith('adicional_') && id !== 'valor_a_vista', 
+                        // NOVO: Salva o % nominal editado
+                        percentualNominalDisplay: percentualNominalDisplay
+                    });
+                }
+            });
+            
+            // NOVO: Coleta a condição padrão e o M2 Desejado
+            const selectedCondition = isHorizontal ? condicaoPadraoSelect.value : null;
+            const m2DesejadoSalvo = isHorizontal ? m2DesejadoInput.value : null;
+
+            return {
+                empreendimento: empreendimentoSelecionadoNome,
+                unidade: unidadeSelecionada ? unidadeSelecionada.unidade : null,
+                diaPagamento: diaPagamentoSelect.value,
+                propostaSeries: proposta,
+                condicaoPadrao: selectedCondition,
+                m2Desejado: m2DesejadoSalvo, // NOVO
+                cliente: clienteInput.value,
+                corretor: corretorInput.value,
+                gerente: gerenteInput.value,
+                imobiliaria: imobiliariaInput.value,
+            };
+        }
+
+        function exportarPropostaJSON() {
+            const estado = coletarEstadoProposta();
+            
+            if (!estado.unidade) {
+                showAlertMessage('Selecione uma unidade antes de exportar a proposta.');
+                return;
+            }
+
+            const json = JSON.stringify(estado, null, 2);
+            const blob = new Blob([json], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            
+            const empreendimentoNome = estado.empreendimento.replace(/[^a-zA-Z0-9]/g, '_');
+            const unidadeNome = estado.unidade.replace(/[^a-zA-Z0-9]/g, '_'); 
+            
+            link.href = url;
+            link.download = `proposta_${empreendimentoNome}_${unidadeNome}.json`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showAlertMessage(`Proposta salva com sucesso!`);
+        }
+
+        function importarPropostaJSON(event) {
+            const file = event.target.files[0];
+            event.target.value = '';
+
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const estadoSalvo = JSON.parse(e.target.result);
+                    
+                    if (!estadoSalvo.empreendimento || !estadoSalvo.unidade || !estadoSalvo.propostaSeries) {
+                        throw new Error('Arquivo JSON inválido: Estrutura de dados incorreta.');
+                    }
+                    
+                    if (estadoSalvo.empreendimento !== empreendimentoSelecionadoNome) {
+                        showAlertMessage(`Erro: A proposta salva é para o empreendimento "${estadoSalvo.empreendimento}", mas você está no "${empreendimentoSelecionadoNome}". Por favor, mude de empreendimento.`);
+                        return;
+                    }
+
+                    let unidadeCorresponde = estadoSalvo.unidade === unidadeSelect.value;
+                    
+                    if (!unidadeCorresponde) {
+                        const unitOption = Array.from(unidadeSelect.options).find(opt => opt.value === estadoSalvo.unidade);
+                        
+                        if (unitOption) {
+                            unidadeSelect.value = estadoSalvo.unidade;
+                            selectUnit(); 
+                            unidadeCorresponde = true;
+                        } else {
+                            showAlertMessage(`Erro: A unidade "${estadoSalvo.unidade}" não está disponível neste empreendimento ou não foi encontrada. Carregamento abortado.`);
+                            return;
+                        }
+                    }
+                    
+                    // NOVO: Carrega a Condição Padrão e VGV (se Horizontal)
+                    const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+                    if (isHorizontal) {
+                         if (estadoSalvo.condicaoPadrao) {
+                             const conditionOption = Array.from(condicaoPadraoSelect.options).find(opt => opt.value === estadoSalvo.condicaoPadrao);
+                             if (conditionOption) {
+                                 condicaoPadraoSelect.value = estadoSalvo.condicaoPadrao;
+                             } else {
+                                  showAlertMessage(`Aviso: A condição padrão "${estadoSalvo.condicaoPadrao}" salva não foi encontrada para este empreendimento. Usando a primeira condição disponível.`);
+                             }
+                         }
+                         if (estadoSalvo.m2Desejado) {
+                             m2DesejadoInput.value = estadoSalvo.m2Desejado;
+                             formatM2Input(m2DesejadoInput);
+                             // Atualiza VGV Desejado e recalcula a base (essencial antes de renderizar séries)
+                             updateVGVControls(); 
+                         }
+                         
+                         // Reconstroi os headers
+                         resetTableHeaders(isHorizontal);
+                         
+                         popularTabelas(true); // Recalcula o esqueleto (com base no VGV/Condição)
+                    }
+
+                    renderizarPropostaSalva(estadoSalvo);
+                    
+                } catch (error) {
+                    console.error('Erro ao processar o arquivo de proposta:', error);
+                    showAlertMessage(`Erro ao carregar o arquivo: ${error.message || 'Arquivo JSON inválido ou corrompido.'}`);
+                }
+            };
+
+            reader.readAsText(file);
+        }
+
+        function renderizarPropostaSalva(estadoSalvo) {
+            
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            
+            // 1. Limpar e re-popular (garante que a base da tabela esteja correta)
+            dadosPropostaContainer.innerHTML = '';
+            serieAdicionalCounter = 0;
+            
+            // Re-popula com a base atual (para garantir que os IDs de séries padrões sejam mantidos)
+            popularTabelas(); 
+
+            if (estadoSalvo.diaPagamento) {
+                diaPagamentoSelect.value = estadoSalvo.diaPagamento;
+                updatePrimeiraParcelaDisplay(); 
+            }
+
+            // Carrega os campos de cliente/venda
+            clienteInput.value = estadoSalvo.cliente || '';
+            corretorInput.value = estadoSalvo.corretor || '';
+            gerenteInput.value = estadoSalvo.gerente || '';
+            imobiliariaInput.value = estadoSalvo.imobiliaria || '';
+
+
+            // 2. Aplicar alterações das séries salvas
+            const seriesAProcessar = estadoSalvo.propostaSeries.sort((a, b) => a.isBaseSeries - b.isBaseSeries); // Processa base primeiro
+
+            seriesAProcessar.forEach(serieData => {
+                const isBaseSeries = serieData.isBaseSeries;
+                const seriesId = serieData.id;
+                const idSuffix = `-proposta-${seriesId}`;
+
+                // --- ENCONTRA OU RECRIA O ELEMENTO ---
+                let seriePropostaEl = dadosPropostaContainer.querySelector(`[data-serie-id="${seriesId}"]`);
+
+                if (!isBaseSeries && !seriePropostaEl) {
+                    // É uma série adicional ou Valor à Vista que precisa ser criada
+                    if (seriesId.startsWith('adicional_')) {
+                        const num = parseInt(seriesId.split('_')[1]);
+                        if (!isNaN(num) && num > serieAdicionalCounter) {
+                            serieAdicionalCounter = num; 
+                        }
+                    }
+                    
+                    // Cria a série adicional/vista (com valores dummy para inicialização)
+                    const baseSerie = {
+                        id: seriesId,
+                        nome: seriesId === 'valor_a_vista' ? 'VALOR À VISTA' : serieData.nome,
+                        parcelas: 1, periodicidade: 1, mesInicio: 1
+                    };
+                    // isAdditional=true é usado na função createSerieElement para garantir o botão remover
+                    seriePropostaEl = createSerieElement(baseSerie, 0, true, 0, true, serieData.dataInicio);
+                    dadosPropostaContainer.appendChild(seriePropostaEl);
+                    addPropostaListeners(seriePropostaEl);
+                } else if (!seriePropostaEl) {
+                    // Se for uma série Padrão que foi removida, o `popularTabelas` a recriou.
+                    // Se a série salva for uma base, mas não foi encontrada (porque talvez não exista na planilha para esta unidade/condição), ignora.
+                    if (isBaseSeries) return;
+                }
+
+                // --- RESTAURA VALORES DO JSON ---
+                
+                const parcelasInput = document.getElementById(`parcelas${idSuffix}`);
+                const periodicidadeSelect = document.getElementById(`periodicidade${idSuffix}`);
+                const dataInicioDateInput = document.getElementById(`data-inicio-date-proposta-${seriesId}`);
+                const nomeInput = seriePropostaEl.querySelector('.serie-nome-proposta');
+                const valorInput = document.getElementById(`valor-parcela${idSuffix}`);
+                const percentualInput = document.getElementById(`percentual-nominal-input-proposta-${seriesId}`);
+
+
+                if (nomeInput) nomeInput.value = serieData.nome;
+                if (parcelasInput) parcelasInput.value = serieData.parcelas;
+                if (periodicidadeSelect) periodicidadeSelect.value = serieData.periodicidade;
+                if (dataInicioDateInput) dataInicioDateInput.value = serieData.dataInicio; 
+                
+                // Restaura o % Desejado (se Horizontal)
+                if (percentualInput && serieData.percentualNominalDisplay) {
+                     percentualInput.value = serieData.percentualNominalDisplay;
+                }
+                
+                // Se for série preço (PRICE), o valor é calculado, senão, restaura o valor salvo
+                const isPriceSeriesLogic = isHorizontal && seriesId !== 'ato' && seriesId !== 'financiamento' && !isBaseSeries;
+
+                if (!isPriceSeriesLogic) {
+                    if (valorInput) valorInput.value = serieData.valorParcelaDisplay;
+                }
+                
+                // --- RECALCULA (Para aplicar % Desejado restaurado ou forçar PMT PRICE) ---
+                recalculatePriceSeriesValue(seriePropostaEl); 
+                updateSerieDates(seriePropostaEl);
+            });
+            
+            handlePropostaChange();
+            showAlertMessage(`Proposta para unidade "${estadoSalvo.unidade}" carregada com sucesso!`);
+        }
+
+
+        function getFluxo(container, options = {}) {
+            let fluxo = [];
+            let maxMes = 0;
+            const series = container.querySelectorAll('.serie-pagamento');
+            const isProposta = container.id === 'dados-proposta';
+            
+            series.forEach(serieEl => {
+                const id = serieEl.dataset.serieId;
+                if (options.exclude && options.exclude.includes(id)) {
+                    return;
+                }
+                
+                const idSuffix = isProposta ? `-proposta-${id}` : `-${id}`;
+
+                const parcelasEl = document.getElementById(`parcelas${idSuffix}`);
+                const periodicidadeEl = document.getElementById(`periodicidade${idSuffix}`);
+                const valorEl = document.getElementById(`valor-parcela${idSuffix}`);
+
+                if (!parcelasEl || !periodicidadeEl || !valorEl) return;
+
+                let mesInicio;
+                if (isProposta) {
+                    // Pega a data real e calcula o offset em relação à refDate
+                    const dataInicioDateInput = document.getElementById(`data-inicio-date${idSuffix}`);
+                    const dataInicioReal = getDateFromInput(dataInicioDateInput ? dataInicioDateInput.value : null);
+                    mesInicio = getMonthOffsetFromDate(dataInicioReal); 
+                } else {
+                    const mesInicioEl = serieEl.querySelector(`#mesInicio${idSuffix}`);
+                    mesInicio = parseInt(mesInicioEl ? mesInicioEl.value : 1) || 1;
+                }
+                
+                const parcelas = parseInt(parcelasEl.value) || 0;
+                const periodicidade = parseInt(periodicidadeEl.value) || 1;
+                
+                const valorParcela = isProposta ? parseValue(valorEl.value) : parseValue(valorEl.textContent);
+                
+                if (id === 'valor_a_vista') {
+                     // Valor à Vista (série única)
+                     if (!fluxo[mesInicio]) fluxo[mesInicio] = 0;
+                     // Usa o valor total (Valor Parcela * 1)
+                     fluxo[mesInicio] += valorParcela; 
+                     if (mesInicio > maxMes) maxMes = mesInicio;
+                     return;
+                }
+
+                // Distribui o valor da parcela (PMT ou Nominal) ao longo do tempo
+                for(let i = 0; i < parcelas; i++){
+                    const mes = mesInicio + (i * periodicidade);
+                    if(!fluxo[mes]) fluxo[mes] = 0;
+                    fluxo[mes] += valorParcela;
+                    if(mes > maxMes) maxMes = mes;
+                }
+            });
+
+            const fluxoCompleto = [];
+            for(let i = 0; i <= maxMes; i++){
+                fluxoCompleto.push(fluxo[i] || 0);
+            }
+            return fluxoCompleto;
+        }
+        
+        function getTotalFromFluxo(fluxo) {
+            return fluxo.reduce((sum, val, index) => index > 0 ? sum + val : sum, 0);
+        }
+
+        /**
+         * Calcula o valor da captação Pré e Pós-chaves para um container específico
+         * baseando-se no mesEntregaOffset para as séries que não são Financiamento ou Valor à Vista.
+         */
+        function calculateHybridCaptacao(container) {
+            // O offset de meses da entrega (Mês N)
+            const mesEntregaOffset = parseMesEntregaOffset();
+            const isTabela = container.id === 'dados-tabela';
+            let totalPre = 0;
+            let totalPos = 0;
+
+            const series = container.querySelectorAll('.serie-pagamento');
+            
+            // Se for Horizontal, Captacão Pré/Pós não se aplica ou é 100% Pré (simplificação)
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            if (isHorizontal) {
+                 // Retorna o VGV Desejado (Proposta) ou Valor Tabela (Padrão) como sendo 100% Pré
+                 const baseValue = isTabela ? valorTabelaAtual : vgvDesejado;
+                 return { totalPre: baseValue, totalPos: 0 };
+            }
+
+            series.forEach(serieEl => {
+                const id = serieEl.dataset.serieId;
+                const idSuffix = isTabela ? `-${id}` : `-proposta-${id}`;
+                
+                // Valor total da série (Valor Futuro se preço foi alterado)
+                const valorTotalEl = document.getElementById(`valor-total${idSuffix}`);
+                const valorTotalSerie = parseValue(valorTotalEl.textContent);
+
+                if (valorTotalSerie === 0) return;
+
+                if (id === 'financiamento') {
+                    // Financiamento é sempre 100% Pós-chaves
+                    totalPos += valorTotalSerie;
+                    return;
+                }
+                
+                if (id === 'valor_a_vista') {
+                    // Valor à Vista (Ato) é sempre 100% Pré-chaves
+                    totalPre += valorTotalSerie;
+                    return;
+                }
+                
+                // Para Outras Séries, faz o split baseado no fluxo/data de entrega
+                const parcelas = parseInt(document.getElementById(`parcelas${idSuffix}`).value) || 0;
+                const periodicidade = parseInt(document.getElementById(`periodicidade${idSuffix}`).value) || 1;
+                
+                // O valor da parcela deve ser calculado usando o total da série e o número de parcelas
+                const valorParcela = parcelas > 0 ? valorTotalSerie / parcelas : 0;
+
+                let mesInicio;
+                if (isTabela) {
+                    const mesInicioEl = serieEl.querySelector(`#mesInicio${idSuffix}`);
+                    mesInicio = parseInt(mesInicioEl ? mesInicioEl.value : 1) || 1;
+                } else {
+                    const dataInicioDateInput = document.getElementById(`data-inicio-date${idSuffix}`);
+                    const dataInicioReal = getDateFromInput(dataInicioDateInput ? dataInicioDateInput.value : null);
+                    mesInicio = getMonthOffsetFromDate(dataInicioReal); 
+                }
+
+                for (let i = 0; i < parcelas; i++) {
+                    const mes = mesInicio + (i * periodicidade);
+                    
+                    if (mes < mesEntregaOffset) {
+                        totalPre += valorParcela;
+                    } else {
+                        // O Mês de Entrega (Mês N) e seguintes são Pós-chaves
+                        totalPos += valorParcela;
+                    }
+                }
+            });
+
+            return { totalPre, totalPos };
+        }
+
+
+        function calcularVPL(fluxo, taxa){
+            let vplDescontado = 0;
+            
+            for(let t = 1; t < fluxo.length; t++){ 
+                vplDescontado += (fluxo[t] || 0) / Math.pow(1 + taxa, t - 1);
+            }
+            
+            return vplDescontado; 
+        }
+
+        /**
+         * Calcula a soma dos fatores de desconto para todas as parcelas de uma série.
+         */
+        function calcularFatorSomaVPLSerie(serieEl, taxaVPL) {
+            const id = serieEl.dataset.serieId;
+            const idSuffix = `-proposta-${id}`;
+            
+            const parcelasEl = document.getElementById(`parcelas${idSuffix}`);
+            const periodicidadeEl = document.getElementById(`periodicidade${idSuffix}`);
+            
+            if (!parcelasEl || !periodicidadeEl) return 0;
+            
+            const numParcelas = parseInt(parcelasEl.value) || 0;
+            const periodicidade = parseInt(periodicidadeEl.value) || 1;
+            
+            // Obter Data Início
+            const dataInicioDateInput = document.getElementById(`data-inicio-date${idSuffix}`);
+            const dataInicioReal = getDateFromInput(dataInicioDateInput ? dataInicioDateInput.value : null);
+            const mesInicio = getMonthOffsetFromDate(dataInicioReal);
+            
+            let fatorSoma = 0;
+            
+            if (id === 'valor_a_vista') {
+                // Valor a vista é parcela única no mês início (normalmente 1)
+                // Se mês inicio for 1, t-1 = 0, fator = 1.
+                fatorSoma += 1 / Math.pow(1 + taxaVPL, mesInicio - 1);
+            } else {
+                for(let i = 0; i < numParcelas; i++){
+                    const mes = mesInicio + (i * periodicidade);
+                    // A fórmula de VPL usada no projeto é vpl += fluxo[t] / (1+i)^(t-1)
+                    // onde t é o índice do mês (começando em 1)
+                    fatorSoma += 1 / Math.pow(1 + taxaVPL, mes - 1);
+                }
+            }
+            
+            return fatorSoma;
+        }
+
+
+        function calcularSomasAnuais(fluxo){
+            let somas = [0, 0, 0, 0];
+            for (let t = 1; t < fluxo.length; t++) {
+                if (t >= 1 && t <= 12) somas[0] += fluxo[t];
+                else if (t >= 13 && t <= 24) somas[1] += fluxo[t];
+                else if (t >= 25 && t <= 36) somas[2] += fluxo[t];
+                else if (t >= 37 && t <= 48) somas[3] += fluxo[t];
+            }
+            return somas;
+        }
+
+        function getCumulativeFluxo(fluxo) {
+            let cumulative = 0;
+            return fluxo.slice(1).map(val => {
+                cumulative += val;
+                return cumulative;
+            });
+        }
+        
+        function updateCumulativeChart(fluxoTabela, fluxoProposta) {
+            const ctx = document.getElementById('cumulativeFlowChart')?.getContext('2d');
+            
+            if (!ctx) return;
+
+            const maxMes = Math.max(fluxoTabela.length, fluxoProposta.length) - 1;
+
+            if (maxMes <= 0) {
+                if (cumulativeChartInstance) {
+                    cumulativeChartInstance.destroy();
+                    cumulativeChartInstance = null;
+                }
+                return;
+            }
+
+            const labels = [];
+            for (let mes = 1; mes <= maxMes; mes++) {
+                const date = getDateFromMonthOffset(mes);
+                const label = `${date.toLocaleString('pt-BR', { month: 'short' }).slice(0, 3)}/${date.getFullYear().toString().slice(-2)}`;
+                labels.push(label);
+            }
+
+            const cumulativeTabela = getCumulativeFluxo(fluxoTabela);
+            const cumulativeProposta = getCumulativeFluxo(fluxoProposta);
+            
+            const formatBRL = (value) => formatadorBRL.format(value).replace(/\u00A0/g, ' ');
+
+            const data = {
+                labels: labels,
+                datasets: [
+                    {
+                        label: 'Tabela Padrão (Acumulado)',
+                        data: cumulativeTabela,
+                        borderColor: 'rgba(10, 54, 98, 1)', 
+                        backgroundColor: 'rgba(10, 54, 98, 0.1)',
+                        tension: 0.2,
+                        fill: false,
+                        pointRadius: 3,
+                        pointBackgroundColor: 'rgba(10, 54, 98, 1)'
+                    },
+                    {
+                        label: 'Simulação Proposta (Acumulado)',
+                        data: cumulativeProposta,
+                        borderColor: 'rgba(185, 28, 28, 1)', 
+                        backgroundColor: 'rgba(185, 28, 28, 0.1)',
+                        tension: 0.2,
+                        fill: false,
+                        pointRadius: 3,
+                        pointBackgroundColor: 'rgba(185, 28, 28, 1)'
+                    }
+                ]
+            };
+
+            const config = {
+                type: 'line',
+                data: data,
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            labels: {
+                                font: { size: 12 } // AUMENTADO
+                            }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.dataset.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed.y !== null) {
+                                        label += formatBRL(context.parsed.y);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        x: {
+                            title: { display: true, text: 'Meses (A partir de 1ª Parcela)', font: { size: 14 } }, // AUMENTADO
+                            ticks: { font: { size: 12 } } // AUMENTADO
+                        },
+                        y: {
+                            title: { display: true, text: 'Valor Acumulado (R$)', font: { size: 14 } }, // AUMENTADO
+                            beginAtZero: true,
+                            ticks: {
+                                callback: function(value) {
+                                    if (Math.abs(value) >= 1000000) {
+                                        return formatadorBRL.format(value / 1000000) + 'M';
+                                    } else if (Math.abs(value) >= 1000) {
+                                         return formatadorBRL.format(value / 1000) + 'K';
+                                    }
+                                    return formatadorBRL.format(value);
+                                },
+                                font: { size: 12 } // AUMENTADO
+                            }
+                        }
+                    }
+                }
+            };
+
+            if (cumulativeChartInstance) {
+                cumulativeChartInstance.data = data;
+                cumulativeChartInstance.options = config.options;
+                cumulativeChartInstance.update();
+            } else {
+                cumulativeChartInstance = new Chart(ctx, config);
+            }
+        }
+        
+        function updateValidadores(){
+            // Garante que o cálculo dos meses até a entrega seja feito antes dos validadores
+            parseMesEntregaOffset(); 
+
+            const valorProposta = calcularValorProposta(); // Usa o cálculo mais fresco
+            const totalGeralTabela = valorTabelaAtual;
+            const taxaVPL = getTaxaVPL();
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            
+            // NOVO: Função para formatação R$/m² (0 ou 2 casas decimais)
+            const formatBRL_M2 = (value) => {
+                const options = { 
+                    style: 'currency', 
+                    currency: 'BRL', 
+                    minimumFractionDigits: isHorizontal ? 0 : 2, 
+                    maximumFractionDigits: isHorizontal ? 0 : 2 
+                };
+                return new Intl.NumberFormat('pt-BR', options).format(value);
+            };
+            
+            // ATUALIZA ALERTA PRICE
+            if (priceAlertEl) priceAlertEl.textContent = `ALERTA PRICE (Horizontal): O % Nominal (Editável) das séries padrão é editável. Ao alterá-lo, o Valor da Parcela é recalculado automaticamente com juros de ${taxaVPLInput.value} (exceto Ato) pela Tabela PRICE, baseado no VGV Desejado.`;
+
+
+            // --- LÓGICA DE OCULTAÇÃO PARA HORIZONTAIS (Seção 4 e 5) ---
+            const boxesToToggle = [
+                document.getElementById('val-comparativo-box'),
+                document.getElementById('pre-chaves-box'),
+                document.getElementById('pos-chaves-box'),
+                document.getElementById('recebimento-anual-box'),
+                document.getElementById('fluxo-grafico-box'),
+                document.getElementById('fluxo-preview-box'),
+            ];
+
+            boxesToToggle.forEach(el => {
+                if (el) el.style.display = isHorizontal ? 'none' : 'block';
+            });
+            
+            // Garantir que os boxes não ocultados fiquem visíveis (para consistência do grid)
+            const vplBox = document.getElementById('vpl-comparativo-box');
+            const m2Box = document.getElementById('m2-comparativo-box');
+            if(vplBox) vplBox.style.display = 'block';
+            if(m2Box) m2Box.style.display = 'block';
+
+            // 1. COMPARATIVO DE VALORES (Apenas se Vertical)
+            const totalPropostaFuture = valorProposta;
+            
+            if (!isHorizontal) {
+                const diffAbs = valorProposta - totalGeralTabela;
+                const diffPerc = totalGeralTabela > 0 ? (diffAbs / totalGeralTabela) * 100 : 0;
+                
+                document.getElementById('val-tabela').textContent = formatadorBRL.format(totalGeralTabela);
+                document.getElementById('val-proposta').textContent = formatadorBRL.format(valorProposta);
+                const diffAbsEl = document.getElementById('val-diff-abs');
+                const diffPercEl = document.getElementById('val-diff-perc');
+                diffAbsEl.textContent = formatadorBRL.format(diffAbs);
+                diffPercEl.textContent = `${diffPerc.toFixed(2)}%`;
+                diffAbsEl.className = diffAbs >= 0 ? 'diff-pos' : 'diff-neg';
+                diffPercEl.className = diffPerc >= 0 ? 'diff-pos' : 'diff-neg';
+            }
+            
+            const fluxoTabela = getFluxo(dadosTabelaContainer);
+            const fluxoProposta = getFluxo(dadosPropostaContainer);
+
+            // 2. COMPARATIVO DE VPL
+            const vplTabela = calcularVPL(fluxoTabela, taxaVPL);
+            const vplProposta = calcularVPL(fluxoProposta, taxaVPL);
+            document.getElementById('vpl-tabela').textContent = formatadorBRL.format(vplTabela);
+            document.getElementById('vpl-proposta').textContent = formatadorBRL.format(vplProposta);
+
+            const vplDiffAbs = vplProposta - vplTabela;
+            const vplDiffPerc = vplTabela > 0 ? (vplDiffAbs / vplTabela) * 100 : 0;
+            const vplDiffAbsEl = document.getElementById('vpl-diff-abs');
+            const vplDiffPercEl = document.getElementById('vpl-diff-perc');
+            vplDiffAbsEl.textContent = formatadorBRL.format(vplDiffAbs);
+            vplDiffPercEl.textContent = `${vplDiffPerc.toFixed(2)}%`;
+            vplDiffAbsEl.className = vplDiffAbs >= 0 ? 'diff-pos' : 'diff-neg';
+            vplDiffPercEl.className = vplDiffPerc >= 0 ? 'diff-pos' : 'diff-neg';
+
+            // 3. COMPARATIVO PREÇO M² (NOVO ARREDONDAMENTO)
+            const areaTotal = areaTotalAtual; // Usa a variável de estado
+            
+            // O VGV Nominal da Proposta é o VGV Desejado, se Horizontal, senão o Valor da Proposta (Future)
+            const nominalPropostaBase = isHorizontal ? vgvDesejado : totalPropostaFuture;
+
+            const precoM2NominalTabela = areaTotal > 0 ? totalGeralTabela / areaTotal : 0;
+            const precoM2NominalProposta = areaTotal > 0 ? nominalPropostaBase / areaTotal : 0;
+            
+            const precoM2PresenteTabela = areaTotal > 0 ? vplTabela / areaTotal : 0;
+            const precoM2PresenteProposta = areaTotal > 0 ? vplProposta / areaTotal : 0;
+
+            const m2NominalDiffAbs = precoM2NominalProposta - precoM2NominalTabela;
+            const m2NominalDiffPerc = precoM2NominalTabela > 0 ? (m2NominalDiffAbs / precoM2NominalTabela) * 100 : 0;
+            
+            const m2PresenteDiffAbs = precoM2PresenteProposta - precoM2PresenteTabela;
+            const m2PresenteDiffPerc = precoM2PresenteTabela > 0 ? (m2PresenteDiffAbs / precoM2PresenteTabela) * 100 : 0;
+
+            // Usa formatBRL_M2 para os campos que precisam de 0 casas decimais (se horizontal)
+            document.getElementById('m2-nominal-tabela').textContent = formatBRL_M2(precoM2NominalTabela);
+            document.getElementById('m2-nominal-proposta').textContent = formatBRL_M2(precoM2NominalProposta);
+            document.getElementById('m2-presente-tabela').textContent = formatBRL_M2(precoM2PresenteTabela);
+            document.getElementById('m2-presente-proposta').textContent = formatBRL_M2(precoM2PresenteProposta);
+            
+            const m2NominalDiffAbsEl = document.getElementById('m2-diff-abs-nominal');
+            const m2PresenteDiffAbsEl = document.getElementById('m2-diff-abs-presente');
+
+            m2NominalDiffAbsEl.textContent = formatadorBRL.format(m2NominalDiffAbs);
+            m2PresenteDiffAbsEl.textContent = formatadorBRL.format(m2PresenteDiffAbs);
+
+            m2NominalDiffAbsEl.className = m2NominalDiffAbs >= 0 ? 'diff-pos' : 'diff-neg';
+            m2PresenteDiffAbsEl.className = m2PresenteDiffAbs >= 0 ? 'diff-pos' : 'diff-neg';
+            
+            const m2NominalDiffPercEl = document.getElementById('m2-diff-perc-nominal');
+            const m2PresenteDiffPercEl = document.getElementById('m2-diff-perc-presente');
+            
+            m2NominalDiffPercEl.textContent = `${m2NominalDiffPerc.toFixed(2)}%`;
+            m2PresenteDiffPercEl.textContent = `${m2PresenteDiffPerc.toFixed(2)}%`;
+            
+            m2NominalDiffPercEl.className = m2NominalDiffPerc >= 0 ? 'diff-pos' : 'diff-neg';
+            m2PresenteDiffPercEl.className = m2PresenteDiffPerc >= 0 ? 'diff-pos' : 'diff-neg';
+
+
+            // 4, 5, 6, 7. COMPARATIVOS CAPTAÇÃO, RECEBIMENTO ANUAL E FLUXO/GRÁFICO
+            // Apenas executa se não for Horizontal (pois os boxes já estão ocultos)
+            if (!isHorizontal) {
+                // ... (Lógica de Comparativo Captação Pré/Pós-chaves) ...
+                const captacaoTabela = calculateHybridCaptacao(dadosTabelaContainer);
+                const captacaoProposta = calculateHybridCaptacao(dadosPropostaContainer);
+                
+                // --- Pré-chaves ---
+                const preChavesTabela = captacaoTabela.totalPre;
+                const preChavesTabelaPerc = totalGeralTabela > 0 ? (preChavesTabela / totalGeralTabela) * 100 : 0;
+
+                const preChavesProposta = captacaoProposta.totalPre;
+                const preChavesPropostaPerc = valorProposta > 0 ? (preChavesProposta / valorProposta) * 100 : 0;
+                
+                const preChavesDiffAbs = preChavesProposta - preChavesTabela;
+                const preChavesDiffPerc = preChavesTabela > 0 ? (preChavesDiffAbs / preChavesTabela) * 100 : 0;
+                
+                document.getElementById('prechaves-tabela').textContent = formatadorBRL.format(preChavesTabela);
+                document.getElementById('prechaves-tabela-perc').textContent = `${preChavesTabelaPerc.toFixed(2)}%`;
+                document.getElementById('prechaves-proposta').textContent = formatadorBRL.format(preChavesProposta);
+                document.getElementById('prechaves-proposta-perc').textContent = `${preChavesPropostaPerc.toFixed(2)}%`;
+
+                const preChavesDiffAbsEl = document.getElementById('prechaves-diff-abs');
+                const preChavesDiffPercEl = document.getElementById('prechaves-diff-perc');
+                
+                preChavesDiffAbsEl.textContent = formatadorBRL.format(preChavesDiffAbs);
+                preChavesDiffPercEl.textContent = `${preChavesDiffPerc.toFixed(2)}%`;
+                preChavesDiffAbsEl.className = preChavesDiffAbs >= 0 ? 'diff-pos' : 'diff-neg';
+                preChavesDiffPercEl.className = preChavesDiffPerc >= 0 ? 'diff-pos' : 'diff-neg';
+                
+                // --- Pós-chaves ---
+                const posChavesTabela = captacaoTabela.totalPos;
+                const posChavesTabelaPerc = totalGeralTabela > 0 ? (posChavesTabela / totalGeralTabela) * 100 : 0;
+
+                const posChavesProposta = captacaoProposta.totalPos;
+                const posChavesPropostaPerc = valorProposta > 0 ? (posChavesProposta / valorProposta) * 100 : 0;
+                
+                const posChavesDiffAbs = posChavesProposta - posChavesTabela;
+                const posChavesDiffPerc = posChavesTabela > 0 ? (posChavesDiffAbs / posChavesTabela) * 100 : 0;
+
+                document.getElementById('poschaves-tabela').textContent = formatadorBRL.format(posChavesTabela);
+                document.getElementById('poschaves-tabela-perc').textContent = `${posChavesTabelaPerc.toFixed(2)}%`;
+                document.getElementById('poschaves-proposta').textContent = formatadorBRL.format(posChavesProposta);
+                document.getElementById('poschaves-proposta-perc').textContent = `${posChavesPropostaPerc.toFixed(2)}%`;
+                
+                const posChavesDiffAbsEl = document.getElementById('poschaves-diff-abs');
+                const posChavesDiffPercEl = document.getElementById('poschaves-diff-perc');
+
+                posChavesDiffAbsEl.textContent = formatadorBRL.format(posChavesDiffAbs);
+                posChavesDiffPercEl.textContent = `${posChavesDiffPerc.toFixed(2)}%`;
+                posChavesDiffAbsEl.className = posChavesDiffAbs >= 0 ? 'diff-pos' : 'diff-neg';
+                posChavesDiffPercEl.className = posChavesDiffPerc >= 0 ? 'diff-pos' : 'diff-neg';
+
+
+                // 6. RECEBIMENTO ANUAL
+                const anuaisTabela = calcularSomasAnuais(fluxoTabela);
+                const anuaisProposta = calcularSomasAnuais(fluxoProposta);
+
+                for (let i = 0; i < 4; i++) {
+                    const valTabela = anuaisTabela[i];
+                    const valProposta = anuaisProposta[i];
+                    const diffAbsAno = valProposta - valTabela;
+                    const diffPercAno = valTabela > 0 ? (diffAbsAno / valTabela) * 100 : 0;
+                    
+                    document.getElementById(`ano${i+1}-tabela`).textContent = formatadorBRL.format(valTabela);
+                    document.getElementById(`ano${i+1}-proposta`).textContent = formatadorBRL.format(valProposta);
+                    
+                    const diffAbsEl = document.getElementById(`ano${i+1}-diff-abs`);
+                    const diffPercEl = document.getElementById(`ano${i+1}-diff-perc`);
+
+                    diffAbsEl.textContent = formatadorBRL.format(diffAbsAno);
+                    diffPercEl.textContent = `${diffPercAno.toFixed(2)}%`;
+
+                    const diffClass = diffAbsAno >= 0 ? 'diff-pos' : 'diff-neg';
+                    diffAbsEl.className = diffClass;
+                    diffPercEl.className = diffClass;
+                }
+                
+                // 7. ATUALIZA GRÁFICOS
+                updateFluxoPreviewTable(fluxoTabela, fluxoProposta);
+                updateCumulativeChart(fluxoTabela, fluxoProposta);
+            }
+        }
+        
+        function updateFluxoPreviewTable(fluxoTabela, fluxoProposta) {
+            const tableBody = document.querySelector('#fluxo-preview-table tbody');
+            if (!tableBody) return;
+
+            const maxMes = Math.max(fluxoTabela.length, fluxoProposta.length) - 1;
+            let tableHTML = '';
+
+            for (let mes = 1; mes <= maxMes; mes++) {
+                const valorTabela = fluxoTabela[mes] || 0;
+                const valorProposta = fluxoProposta[mes] || 0;
+                tableHTML += `
+                    <tr>
+                        <td>${getPaymentDate(mes)}</td>
+                        <td>${formatadorBRL.format(valorTabela)}</td>
+                        <td>${formatadorBRL.format(valorProposta)}</td>
+                    </tr>
+                `;
+            }
+            tableBody.innerHTML = tableHTML;
+        }
+
+        // --- FUNÇÕES DE LÓGICA DO MODAL DE DESCONTO (Sem alteração de lógica) ---
+        
+        function abrirModalDesconto() {
+            // Limpar inputs
+            inputDescontoPerc.value = '';
+            
+            // Popular Select com as séries atuais da proposta
+            selectDescontoSerie.innerHTML = '';
+            
+            const seriesProposta = dadosPropostaContainer.querySelectorAll('.serie-pagamento');
+            let hasSeries = false;
+            
+            seriesProposta.forEach(serieEl => {
+                const id = serieEl.dataset.serieId;
+                
+                // Pular se numero de parcelas for 0 (série zerada não pode absorver desconto)
+                const parcelasInput = document.getElementById(`parcelas-proposta-${id}`);
+                const numParcelas = parseInt(parcelasInput.value) || 0;
+                
+                // Pular se for Valor à Vista
+                if (id === 'valor_a_vista') return;
+
+                if (numParcelas > 0) {
+                    const nomeInput = serieEl.querySelector('.serie-nome-proposta');
+                    const nomeSerie = nomeInput ? nomeInput.value : (serieEl.querySelector('p')?.textContent || id);
+                    
+                    const option = document.createElement('option');
+                    option.value = id;
+                    option.textContent = nomeSerie;
+                    selectDescontoSerie.appendChild(option);
+                    hasSeries = true;
+                }
+            });
+            
+            if (!hasSeries) {
+                showAlertMessage('Não há séries válidas (com parcelas > 0 e não sendo Valor à Vista) na proposta para aplicar desconto.');
+                return;
+            }
+            
+            modalDesconto.style.display = 'flex';
+        }
+        
+        function fecharModalDesconto() {
+            modalDesconto.style.display = 'none';
+        }
+        
+        function confirmarDesconto() {
+            const percInputVal = inputDescontoPerc.value.replace(',', '.');
+            const percDesconto = parseFloat(percInputVal);
+            const serieIdAlvo = selectDescontoSerie.value;
+            
+            if (isNaN(percDesconto) || percDesconto < 0 || percDesconto > 100) {
+                showAlertMessage('Por favor, insira um percentual de desconto válido (0 a 100).');
+                return;
+            }
+            
+            if (!serieIdAlvo) {
+                showAlertMessage('Selecione uma série para aplicar o desconto.');
+                return;
+            }
+            
+            // 1. Calcular VPL da Tabela (Base)
+            const taxaVPL = getTaxaVPL();
+            const fluxoTabela = getFluxo(dadosTabelaContainer);
+            const vplTabela = calcularVPL(fluxoTabela, taxaVPL);
+            
+            // 2. Calcular VPL Meta da Proposta (VPL Tabela - X%)
+            // "A diferença seria exatamente os 2%" -> VPL_Prop = VPL_Tab * (1 - 0.02)
+            const vplMetaProposta = vplTabela * (1 - (percDesconto / 100));
+            
+            // 3. Calcular VPL de todas as OUTRAS séries da Proposta (exceto a alvo)
+            // Para isso, usamos getFluxo com opção de excluir a série alvo
+            const fluxoPropostaSemAlvo = getFluxo(dadosPropostaContainer, { exclude: [serieIdAlvo] });
+            const vplOutrasSeries = calcularVPL(fluxoPropostaSemAlvo, taxaVPL);
+            
+            // 4. Determinar quanto de VPL a série alvo precisa ter
+            const vplNecessarioSerieAlvo = vplMetaProposta - vplOutrasSeries;
+            
+            // 5. Calcular o Fator de Soma da série alvo (para isolar o valor da parcela)
+            // VPL_Serie = ValorParcela * FatorSoma
+            // ValorParcela = VPL_Serie / FatorSoma
+            const serieEl = dadosPropostaContainer.querySelector(`.serie-pagamento[data-serie-id="${serieIdAlvo}"]`);
+            if (!serieEl) return;
+            
+            const fatorSoma = calcularFatorSomaVPLSerie(serieEl, taxaVPL);
+            
+            if (fatorSoma === 0) {
+                showAlertMessage('Não foi possível calcular o desconto nesta série (número de parcelas pode ser 0).');
+                return;
+            }
+            
+            let novoValorParcela = vplNecessarioSerieAlvo / fatorSoma;
+            
+            // Validar se o valor não ficou negativo
+            if (novoValorParcela < 0) {
+                 showAlertMessage('Aviso: O desconto solicitado é muito alto e tornaria o valor da parcela negativo. Operação cancelada.');
+                 return;
+            }
+            
+            // 6. Atualizar o Input na UI
+            // Converter para string formatada
+            const novoValorFormatado = novoValorParcela.toFixed(2).replace('.', ',');
+            
+            const inputValorParcela = document.getElementById(`valor-parcela-proposta-${serieIdAlvo}`);
+            if (inputValorParcela) {
+                inputValorParcela.value = novoValorFormatado;
+                formatCurrencyInput(inputValorParcela); // Reaplica formatação visual (pontos de milhar)
+            }
+            
+            fecharModalDesconto();
+            
+            // 7. Recalcular tudo
+            handlePropostaChange();
+            
+            showAlertMessage(`Desconto aplicado! A série selecionada foi ajustada.`);
+        }
+
+
+        function setupSelectListeners() { 
+             unidadeSelect.addEventListener('change', selectUnit);
+             diaPagamentoSelect.addEventListener('change', updatePrimeiraParcelaDisplay);
+             
+             taxaVPLInput.addEventListener('input', () => formatPercentInput(taxaVPLInput));
+             // Recalcula validadores ao mudar a taxa
+             taxaVPLInput.addEventListener('change', () => {
+                 // Ao mudar a taxa, é necessário recalcular o preço das séries PRICE
+                 if (tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal')) {
+                     // Recalcula o preço de todas as séries da proposta
+                     dadosPropostaContainer.querySelectorAll('.serie-pagamento').forEach(recalculatePriceSeriesValue);
+                 }
+                 updateValidadores();
+             });
+             
+             // NOVO: Listener para o VGV Control
+             m2DesejadoInput.addEventListener('input', handleM2DesejadoChange);
+             m2DesejadoInput.addEventListener('change', handleM2DesejadoChange);
+
+             addSerieBtn.addEventListener('click', adicionarNovaSerie);
+             document.getElementById('resetPropostaBtn').addEventListener('click', resetarProposta);
+             valorAVistaBtn.addEventListener('click', aplicarValorAVista); 
+             exportarFluxosBtn.addEventListener('click', exportarFluxosCSV);
+             exportarPDFBtn.addEventListener('click', exportarPDF); 
+             returnHomeBtn.addEventListener('click', returnToHome);
+
+             // NOVOS LISTENERS PARA SALVAR/CARREGAR
+             exportarPropostaBtn.addEventListener('click', exportarPropostaJSON);
+             importarPropostaTriggerBtn.addEventListener('click', () => importarPropostaInput.click());
+             importarPropostaInput.addEventListener('change', importarPropostaJSON);
+             
+             // LISTENERS MODAL DESCONTO
+             aplicarDescontoBtn.addEventListener('click', abrirModalDesconto);
+             btnCancelarDesconto.addEventListener('click', fecharModalDesconto);
+             btnConfirmarDesconto.addEventListener('click', confirmarDesconto);
+             // Fechar modal clicando fora
+             modalDesconto.addEventListener('click', (e) => {
+                 if (e.target === modalDesconto) fecharModalDesconto();
+             });
+        }
+        
+        function exportarFluxosCSV() {
+            const fluxoTabela = getFluxo(dadosTabelaContainer);
+            const fluxoProposta = getFluxo(dadosPropostaContainer);
+            const maxMes = Math.max(fluxoTabela.length, fluxoProposta.length) - 1;
+            let csvContent = 'Data;Fluxo Tabela (R$);Fluxo Proposta (R$)\n';
+
+            for (let mes = 1; mes <= maxMes; mes++) {
+                const data = getPaymentDate(mes);
+                const valorTabela = (fluxoTabela[mes] || 0).toFixed(2).replace('.', ','); 
+                const valorProposta = (fluxoProposta[mes] || 0).toFixed(2).replace('.', ',');
+                csvContent += `${data};${valorTabela};${valorProposta}\n`;
+            }
+
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            const unidadeNome = unidadeSelect.value ? unidadeSelect.value.replace(/[^a-zA-Z0-9]/g, '_') : 'sem_unidade'; 
+            link.href = url;
+            link.download = `fluxos_pagamento_${unidadeNome}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        // --- NOVA FUNÇÃO PDF (DIVISÃO DE PÁGINA) ---
+        function exportarPDF() {
+            const empreendimentoNome = empreendimentoSelecionadoNome ? empreendimentoSelecionadoNome.replace(/[^a-zA-Z0-9]/g, '_') : 'SemEmpreendimento';
+            const unidadeNome = unidadeSelect.value ? unidadeSelect.value.replace(/[^a-zA-Z0-9]/g, '_') : 'SemUnidade';
+            const today = new Date();
+            const dataExportacao = `${String(today.getDate()).padStart(2, '0')}${String(today.getMonth() + 1).padStart(2, '0')}${today.getFullYear()}`;
+            const fileName = `PV_${empreendimentoNome}_${unidadeNome}_${dataExportacao}.pdf`;
+
+            // Referências aos wrappers de página
+            const page1_input = document.getElementById('pdf-page-1');
+            const page2_input = document.getElementById('pdf-page-2');
+
+            // Outros elementos a ocultar/manipular
+            const returnBtn = document.getElementById('returnHomeBtn');
+            const logoContainerApp = appLogoEl.closest('.logo-container');
+            const taxaVPLContainer = document.getElementById('taxa-vpl-container');
+            const taxaValue = taxaVPLInput.value;
+            const chartContainer = document.querySelector('#cumulativeFlowChart')?.closest('.validator-box');
+            const allButtonContainers = document.querySelectorAll('.button-container');
+            const priceAlertOriginalDisplay = priceAlertEl.style.display;
+            const vgvControlsOriginalDisplay = vgvControls.style.display;
+            const valorPropostaOriginalDisplay = valorPropostaCampo.style.display;
+
+
+            const { jsPDF } = window.jspdf;
+            const pdf = new jsPDF('p', 'mm', 'a4');
+            const pdfWidth = pdf.internal.pageSize.getWidth();
+            const pdfHeight = pdf.internal.pageSize.getHeight();
+            
+            // --- 1. PRE-CAPTURE (Limpeza Global e Adaptação de Visibilidade) ---
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            const boxesToToggle = [
+                document.getElementById('val-comparativo-box'),
+                document.getElementById('pre-chaves-box'),
+                document.getElementById('pos-chaves-box'),
+                document.getElementById('recebimento-anual-box'),
+                document.getElementById('fluxo-grafico-box'),
+                document.getElementById('fluxo-preview-box'),
+            ];
+
+            // Oculta/Exibe boxes de comparativo conforme o tipo (Horizontal não mostra Pré/Pós, etc.)
+            boxesToToggle.forEach(el => {
+                if (el) el.style.display = isHorizontal ? 'none' : 'block';
+            });
+            
+            // Ocultação para PDF
+            if (returnBtn) returnBtn.style.display = 'none';
+            if (logoContainerApp) logoContainerApp.style.display = 'none';
+            allButtonContainers.forEach(container => container.style.display = 'none');
+            
+            // Oculta colunas de remover (última coluna de S3)
+            const propostaTableCells = document.querySelectorAll('#dados-proposta-container tbody td:last-child');
+            const propostaTableHead = document.querySelector('#dados-proposta-container thead th:last-child');
+            if (propostaTableHead) propostaTableHead.style.display = 'none';
+            propostaTableCells.forEach(cell => cell.style.display = 'none');
+            
+            // Oculta o alerta PRICE, VGV Controls, e Valor Proposta
+            if (priceAlertEl) priceAlertEl.style.display = 'none';
+            if (vgvControls) vgvControls.style.display = 'none';
+            if (valorPropostaCampo) valorPropostaCampo.style.display = 'none';
+
+
+            // Substitui o input de Taxa VPL por um span para impressão
+            taxaVPLContainer.innerHTML = `<label style="font-weight: 600; color: var(--secondary-text); font-size: 0.8em;">TAXA DE DESCONTO MENSAL (VPL):</label> <span style="font-weight: bold; color: var(--secondary-text);">${taxaValue}</span>`;
+            
+            // Oculta o seletor de condição padrão (que não deve ir para o PDF)
+            if (condicaoPadraoSelectContainer) condicaoPadraoSelectContainer.style.display = 'none';
+            
+            // Oculta os campos da Seção 1 se for Horizontal (se já não estiverem ocultos)
+            if (isHorizontal) toggleHorizontalFields(true);
+            
+            // NOVO: Oculta o cabeçalho "% Nominal" (Col. 3) da PROPOSTA se VERTICAL
+            const thNominal = dadosPropostaHeader.querySelector('th:nth-child(3)');
+            if (thNominal && !isHorizontal) thNominal.style.display = 'none';
+
+
+            // --- 2. CAPTURAR PÁGINA 1 ---
+            page2_input.style.display = 'none'; // Oculta a página 2
+            page1_input.style.display = 'block';
+
+            html2canvas(page1_input, { scale: 1, useCORS: true }).then(canvas1 => {
+                const imgData1 = canvas1.toDataURL('image/jpeg', 0.8);
+                const ratio1 = pdfWidth / canvas1.width;
+                const finalHeight1 = canvas1.height * ratio1;
+
+                // Adiciona Página 1 (com split se necessário)
+                let position1 = 0;
+                let heightLeft1 = finalHeight1;
+                pdf.addImage(imgData1, 'JPEG', 0, position1, pdfWidth, finalHeight1);
+                heightLeft1 -= pdfHeight;
+                while (heightLeft1 > 0) {
+                    pdf.addPage();
+                    position1 -= pdfHeight;
+                    pdf.addImage(imgData1, 'JPEG', 0, position1, pdfWidth, finalHeight1);
+                    heightLeft1 -= pdfHeight;
+                }
+
+                // --- 3. CAPTURAR PÁGINA 2 ---
+                pdf.addPage(); // Adiciona uma nova página para a seção 4 e 5
+                page1_input.style.display = 'none'; // Oculta a página 1
+                page2_input.style.display = 'block'; // Mostra a página 2
+                
+                // Oculta o gráfico APENAS na captura da página 2 para evitar falhas ou layout ruim
+                if(chartContainer) chartContainer.style.display = 'none'; 
+
+                return html2canvas(page2_input, { scale: 1, useCORS: true });
+            })
+            .then(canvas2 => {
+                // --- 4. ADICIONAR PÁGINA 2 ---
+                
+                const imgData2 = canvas2.toDataURL('image/jpeg', 0.8);
+                const ratio2 = pdfWidth / canvas2.width;
+                const finalHeight2 = canvas2.height * ratio2;
+
+                // Adiciona Conteúdo da Página 2 (com split se necessário)
+                let position2 = 0;
+                let heightLeft2 = finalHeight2;
+                pdf.addImage(imgData2, 'JPEG', 0, position2, pdfWidth, finalHeight2);
+                heightLeft2 -= pdfHeight;
+                while (heightLeft2 > 0) {
+                    pdf.addPage();
+                    position2 -= pdfHeight;
+                    pdf.addImage(imgData2, 'JPEG', 0, position2, pdfWidth, finalHeight2);
+                    heightLeft2 -= pdfHeight;
+                }
+
+                // --- 5. SALVAR E LIMPAR ---
+                pdf.save(fileName);
+
+                // --- 6. RESTAURAR A VISUALIZAÇÃO ---
+                if (returnBtn) returnBtn.style.display = 'inline-block';
+                if (logoContainerApp) logoContainerApp.style.display = 'block';
+                allButtonContainers.forEach(container => container.style.display = 'flex');
+                
+                // Restaura headers
+                resetTableHeaders(isHorizontal); 
+                
+                // Restaura colunas de remover
+                propostaTableCells.forEach(cell => cell.style.display = 'table-cell');
+                
+                // Restaura o input de Taxa VPL
+                taxaVPLContainer.innerHTML = `<label for="taxa-vpl-input">Taxa Comparativa:</label>
+                    <input type="text" id="taxa-vpl-input" value="${taxaValue}" class="proposta-input">`;
+                const newTaxaVPLInput = document.getElementById('taxa-vpl-input');
+                newTaxaVPLInput.addEventListener('input', () => formatPercentInput(newTaxaVPLInput));
+                newTaxaVPLInput.addEventListener('change', () => {
+                     // Recalcula o preço de todas as séries PRICE
+                     if (tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal')) {
+                         dadosPropostaContainer.querySelectorAll('.serie-pagamento').forEach(recalculatePriceSeriesValue);
+                     }
+                     updateValidadores();
+                });
+
+                if(chartContainer) chartContainer.style.display = isHorizontal ? 'none' : 'block'; // Restaura o display original
+                page1_input.style.display = 'block';
+                page2_input.style.display = 'block';
+                
+                // Restaura a visibilidade dos boxes de comparativo
+                boxesToToggle.forEach(el => {
+                    if (el) el.style.display = isHorizontal ? 'none' : 'block';
+                });
+                
+                // Restaura o seletor de condição padrão
+                if (condicaoPadraoSelectContainer) {
+                    condicaoPadraoSelectContainer.style.display = isHorizontal ? 'flex' : 'none';
+                }
+                
+                // Restaura VGV Controls e Valor Proposta
+                if (vgvControls) vgvControls.style.display = vgvControlsOriginalDisplay;
+                if (valorPropostaCampo) valorPropostaCampo.style.display = valorPropostaOriginalDisplay;
+                // Restaura o alerta PRICE
+                if (priceAlertEl) priceAlertEl.style.display = priceAlertOriginalDisplay;
+
+                // Restaura os campos da Seção 1
+                if (isHorizontal) toggleHorizontalFields(false);
+
+            });
+        }
+        
+        function resetarProposta() {
+            const isHorizontal = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal');
+            
+            // 1. Lógica Adicional para Horizontal: Reseta o M2 Desejado
+            if (isHorizontal) {
+                // Define o input M2 Desejado para o valor original
+                m2DesejadoInput.value = m2DesejadoOriginal.toFixed(2).replace('.', ',');
+                formatM2Input(m2DesejadoInput);
+                updateVGVControls(); // Recalcula VGV Desejado
+            }
+
+            // 2. Reseta as séries de pagamento (Chama popularTabelas para recarregar do DB)
+            popularTabelas();
+        }
+        
+        function aplicarValorAVista() {
+            // A base para Valor à Vista é o Valor de Tabela se Vertical, ou o VGV Desejado se Horizontal
+            const baseValue = tipoEmpreendimentoAtual && tipoEmpreendimentoAtual.includes('horizontal') ? vgvDesejado : valorTabelaAtual;
+            
+            if (baseValue === 0) {
+                showAlertMessage("Não é possível aplicar Valor à Vista sem um Valor de Tabela/VGV Desejado.");
+                return;
+            }
+
+            const taxaVPL = getTaxaVPL();
+            const fluxoTabela = getFluxo(dadosTabelaContainer);
+            const vplTabela = calcularVPL(fluxoTabela, taxaVPL);
+            
+            dadosPropostaContainer.innerHTML = ''; 
+            serieAdicionalCounter = 0;
+
+            const serieVista = {
+                id: 'valor_a_vista',
+                nome: 'VALOR À VISTA',
+                percentual: 0,
+                parcelas: 1, 
+                periodicidade: 1, 
+                mesInicio: 1 
+            };
+
+            const vplCents = Math.round(vplTabela * 100); 
+            
+            const tempInput = document.createElement('input');
+            tempInput.value = vplCents;
+            formatCurrencyInput(tempInput);
+            const valorParcela = parseValue(tempInput.value);
+            
+            // Inicializa com a data da 1ª parcela
+            const defaultStartDateStr = getPaymentDateISO(1);
+            
+            // nominalPV = 0 para series especiais
+            const nominalPV = 0;
+
+            // Passamos isAdditional=true para garantir o botão de remover.
+            const seriePropostaEl = createSerieElement(serieVista, valorParcela, true, nominalPV, true, defaultStartDateStr);
+            
+            const valorInput = seriePropostaEl.querySelector('.proposta-input[id^="valor-parcela"]');
+            if (valorInput) valorInput.value = tempInput.value;
+            
+            dadosPropostaContainer.appendChild(seriePropostaEl);
+            addPropostaListeners(seriePropostaEl);
+            updateSerieDates(seriePropostaEl);
+
+            handlePropostaChange();
+        }
+        
+        function updatePrimeiraParcelaDisplay() {
+            updateRefDate();
+
+            // Recalcula o campo "MESES ATÉ ENTREGA" e o offset de entrega
+            parseMesEntregaOffset();
+
+            // Recalcula todas as datas
+            document.querySelectorAll('.serie-pagamento').forEach(serieEl => {
+                // Apenas atualizar as datas se for a tabela Proposta (pois a Data de Início foi alterada)
+                const isProposta = serieEl.closest('#dados-proposta') !== null;
+                if (isProposta) {
+                    // Se for um input type="date", ele já deve estar com um valor YYYY-MM-DD
+                    const dataInicioDateInput = serieEl.querySelector('.data-inicio-date');
+                    
+                    if (dataInicioDateInput) {
+                        const originalDate = getDateFromInput(dataInicioDateInput.value);
+                        
+                        if (originalDate) {
+                            // Calcula a nova data mantendo o mês/ano do original, mas ajustando o dia
+                            const newDate = new Date(originalDate.getFullYear(), originalDate.getMonth(), parseInt(diaPagamentoSelect.value));
+                            dataInicioDateInput.value = newDate.toISOString().substring(0, 10);
+                        } else {
+                            // Se a data estava inválida, reinicia para o Mês 1 com o novo dia
+                            dataInicioDateInput.value = getPaymentDateISO(1);
+                        }
+                    }
+                }
+                
+                updateSerieDates(serieEl);
+            });
+
+            updateValidadores(); 
+        }
+
+        // --- INICIALIZAÇÃO DA APLICAÇÃO ---
+        async function boot() {
+            updateDate();
+            setupSelectListeners(); 
+            await fetchAllData();
+            
+            // Lógica para ir direto para o app-view se houver apenas 1 empreendimento no total (simplificação)
+            const totalEmpreendimentos = empreendimentosVerticais.length + empreendimentosHorizontais.length;
+            if (totalEmpreendimentos === 1) {
+                const empreendimentoNome = empreendimentosVerticais.length > 0 ? empreendimentosVerticais[0] : empreendimentosHorizontais[0];
+                selectEmpreendimentoHome(empreendimentoNome);
+            } else {
+                 homeView.style.display = 'block';
+                 appView.style.display = 'none';
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', boot);
+
+    })();
+</script>
+
+</body>
+</html>
